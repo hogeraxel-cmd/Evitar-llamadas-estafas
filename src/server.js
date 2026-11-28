@@ -14,7 +14,24 @@ const TIPOS = {
   '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8',
   '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml',
 };
-const CSP = "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+// Politica de seguridad del navegador. Solo se abre lo que Firebase necesita: su API, las funciones
+// y el reCAPTCHA invisible del ingreso por telefono. Debe ser IGUAL a la de firebase/firebase.json
+// (hosting); una prueba lo verifica. `emuladores` agrega los puertos locales y solo se usa al probar.
+export function politicaCSP({ emuladores = false } = {}) {
+  const emu = emuladores ? ' http://127.0.0.1:* http://localhost:*' : '';
+  return [
+    "default-src 'self'",
+    "img-src 'self' data:",
+    // reCAPTCHA agrega estilos en linea; no hay forma de evitarlo sin romper el ingreso por SMS.
+    "style-src 'self' 'unsafe-inline'",
+    "script-src 'self' https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/",
+    `connect-src 'self' https://*.googleapis.com https://*.cloudfunctions.net https://*.run.app${emu}`,
+    'frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/ https://alo-seguro.firebaseapp.com',
+    "base-uri 'none'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ].join('; ');
+}
 
 export function sembrarDemo(servicio) {
   servicio.registrarMiembro({ id: 'rosa', nombre: 'Rosa (abuela)', familiaId: 'f1', rol: 'adulto_mayor' });
@@ -23,7 +40,8 @@ export function sembrarDemo(servicio) {
   servicio.registrarMiembro({ id: 'camila', nombre: 'Camila (hija)', familiaId: 'f1', rol: 'familiar', telefono: '+56 9 2222 2222' });
 }
 
-export function crearServidor(servicio = new ServicioVerificacion()) {
+export function crearServidor(servicio = new ServicioVerificacion(), { emuladores = false } = {}) {
+  const csp = politicaCSP({ emuladores });
   const json = (res, code, body) => {
     res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
     res.end(JSON.stringify(body));
@@ -42,7 +60,7 @@ export function crearServidor(servicio = new ServicioVerificacion()) {
       const data = await readFile(abs);
       res.writeHead(200, {
         'content-type': TIPOS[path.extname(abs)] ?? 'application/octet-stream',
-        'content-security-policy': CSP, 'x-content-type-options': 'nosniff', 'cache-control': 'no-cache',
+        'content-security-policy': csp, 'x-content-type-options': 'nosniff', 'cache-control': 'no-cache',
       });
       res.end(data);
     } catch { json(res, 404, { error: 'No encontrado' }); }
@@ -114,7 +132,7 @@ if (process.argv[1] && path.resolve(fileURLToPath(import.meta.url)) === path.res
   const red = process.argv.includes('--red');
   const servicio = new ServicioVerificacion();
   if (!process.env.SIN_DEMO) sembrarDemo(servicio);
-  crearServidor(servicio).listen(puerto, red ? '0.0.0.0' : '127.0.0.1', () => {
+  crearServidor(servicio, { emuladores: process.env.EMULADORES === '1' }).listen(puerto, red ? '0.0.0.0' : '127.0.0.1', () => {
     console.log(`Aló Seguro (prototipo) en http://127.0.0.1:${puerto}`);
     if (red) {
       // Se omiten adaptadores virtuales (WSL, Hyper-V, Docker, VirtualBox): no los ven los celulares.

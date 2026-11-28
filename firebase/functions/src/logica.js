@@ -3,7 +3,10 @@
 //
 // Cada funcion recibe `db` (Firestore de firebase-admin), el `uid` de quien llama (ya autenticado
 // por Firebase) y los datos. Todas aceptan `ahora` para poder probarlas con un reloj falso.
-import { randomBytes, randomInt, createHash } from 'node:crypto';
+import { randomInt, createHash } from 'node:crypto';
+import { ESTADOS, nombreCorto, vistaSolicitante } from './textos.js';
+
+export { ESTADOS, nombreCorto };
 
 export class ErrorApp extends Error {
   // codigo usa los mismos nombres que HttpsError: 'invalid-argument', 'permission-denied',
@@ -11,9 +14,6 @@ export class ErrorApp extends Error {
   constructor(codigo, mensaje) { super(mensaje); this.codigo = codigo; }
 }
 
-export const ESTADOS = Object.freeze({
-  PENDIENTE: 'pendiente', VERIFICADO: 'verificado', RECHAZADO: 'rechazado', NO_SOY_YO: 'no_soy_yo', EXPIRADO: 'expirado',
-});
 export const ROLES = ['adulto_mayor', 'familiar'];
 export const VIGENCIA_VERIFICACION_MS = 120_000;
 export const VIGENCIA_INVITACION_MS = 24 * 3600_000;   // plan: la invitacion vence en 24 h
@@ -23,8 +23,6 @@ const ALFABETO = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // sin 0/O/1/I
 
 const sha = s => createHash('sha256').update(s).digest('hex');
 const dosDigitos = () => String(randomInt(10, 100));
-// "Rosa (abuela)" -> "Rosa", para frases mas naturales.
-export const nombreCorto = n => String(n).replace(/\s*\(.*\)\s*$/, '');
 // Deja solo digitos, espacios y un "+" inicial (se usa en un enlace tel:).
 export const limpiarTelefono = t => String(t ?? '').replace(/[^\d+ ]/g, '').replace(/(?!^)\+/g, '').replace(/\s+/g, ' ').trim().slice(0, 20);
 
@@ -43,18 +41,6 @@ function telefonoOpcional(t) {
   const v = limpiarTelefono(t);
   if (v && v.replace(/\D/g, '').length < 8) throw new ErrorApp('invalid-argument', 'Número muy corto');
   return v;
-}
-
-// ---- lo que ve cada parte (los textos salen de la app actual) ----
-export function vistaSolicitante(v, desafio) {
-  const textos = {
-    [ESTADOS.PENDIENTE]: `Esperando que ${v.objetivo} toque el número ${desafio} en su teléfono…`,
-    [ESTADOS.VERIFICADO]: `${v.objetivo} confirmó desde su teléfono. La llamada es de verdad.`,
-    [ESTADOS.RECHAZADO]: 'No se pudo confirmar. No transfiera dinero ni entregue datos.',
-    [ESTADOS.NO_SOY_YO]: `${v.objetivo} dice que no está llamando. Es una estafa: corte la llamada.`,
-    [ESTADOS.EXPIRADO]: 'Se acabó el tiempo sin respuesta. Trate como no verificado y llame a su familiar al número de siempre.',
-  };
-  return { id: v.id, estado: v.estado, desafio, expira: v.expira, mensaje: textos[v.estado] };
 }
 
 const refUsuario = (db, uid) => db.doc(`usuarios/${uid}`);

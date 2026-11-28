@@ -40,9 +40,22 @@ Prototipo de verificación de familiares y detección de estafas telefónicas. V
 - Firestore está en Santiago (`southamerica-west1`). Reglas e índices ya publicados (2026-11-25). Funciones: Node 20 fue retirado por Google el 2026-10-30, el proyecto ahora usa `nodejs22` (`firebase/firebase.json`, `functions/package.json`); Las 8 funciones están publicadas (2026-11-25): 7 en Santiago y `vencerVerificaciones` en `southamerica-east1` (Cloud Scheduler no existe en west1). Quedó una copia vieja e inerte de `vencerVerificaciones` en west1 (el CLI no la puede borrar porque falla al borrar su reloj); se borra a mano en Cloud Run si se quiere. Falta mirar los registros de `vencerVerificaciones` en la consola: no se ha comprobado que corra bien.
 - El `apiKey` de la app web es público por diseño, pero con el login por SMS se puede abusar: antes de publicar, restringir la clave por dominio en Google Cloud y activar App Check.
 
+## Hecho (2026-11-28)
+
+- Pasos 4 y 5 de `docs/PLAN-FIREBASE.md` hechos y probados **en emuladores** (no en la nube): la app usa un `backend` intercambiable (`public/backend-local.js` o `public/backend-firebase.js`; selector en `public/config.js`). `app.js` ya no hace `fetch` directo.
+- `public/backend-firebase.js` es un **archivo generado** (esbuild) desde `firebase/web/backend-firebase.js` y se guarda en git. Regenerar con `cd firebase && npm run build:web` si cambian `firebase/web/`, `firebase/functions/src/textos.js` o `src/riesgo.js`.
+- Para probar con Firebase real en tu PC: `npm start` y abrir `http://localhost:3000/?firebase=1` (`?local=1` vuelve al modo local). `?emulador=1` usa emuladores.
+- `firebase/e2e/e2e.cjs` (`npm run e2e`, necesita Playwright y Java): 3 navegadores, login por teléfono, familia, invitación, verificación, alerta. Pasa limpio.
+- Política de contenido (CSP) en `src/server.js` (`politicaCSP`) y en `firebase/firebase.json` (hosting): una prueba exige que sean idénticas. Permite `*.googleapis.com`, `*.cloudfunctions.net`, `*.run.app` y reCAPTCHA; `style-src` lleva `'unsafe-inline'` por reCAPTCHA.
+- `public/config.js` lleva el `firebaseConfig` del proyecto (público por diseño; el repo es público).
+- Pruebas: raíz 31 (`npm test`), `firebase/` 33 (`cd firebase && npm test`, necesita Java).
+
 ## Pendientes
 
 - **Etapa 1**: probar con celulares reales en la casa (`npm run red`), idealmente con una persona mayor de verdad, y anotar qué le cuesta.
-- **Etapa 2**: seguir `docs/PLAN-FIREBASE.md`. Pasos 2 y 3 listos en emulador. Axel: crear el proyecto en la consola (ubicación de Firestore en Santiago, plan Blaze con límite de presupuesto). Después, pasos 4 (login por teléfono e invitaciones) y 5 (app conectada).
+- **Etapa 2**: seguir `docs/PLAN-FIREBASE.md`. Proyecto, reglas y funciones ya publicados (2026-11-25). Pasos 2 a 5 listos y probados en emulador; falta probar el ingreso contra la nube (ver abajo) y publicar el sitio.
+- **Probar con la nube real** (Axel): `npm start` y abrir `http://localhost:3000/?firebase=1`; ingresar con uno de los números de prueba; crear familia. Si el ingreso falla, mirar la consola del navegador (reCAPTCHA/CSP no se pudieron probar en emuladores). Después, publicar: `cd firebase && npx firebase deploy --only hosting` y probar en celulares con HTTPS.
+- Antes de usar con familia real: borrar los números de prueba, restringir la clave por dominio, activar App Check (ver sección Firebase).
+- Push (paso 6) y escalamiento por SMS/llamada (paso 7).
 - Probar el detector con más mensajes reales de estafas en Chile (WhatsApp, "su cuenta será bloqueada", encomiendas retenidas).
 - Huella/rostro en vez del PIN y telefonía (revisión legal).

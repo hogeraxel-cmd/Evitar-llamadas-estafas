@@ -48,3 +48,14 @@ test('un tercero no puede responder por Nico', async () => {
     assert.equal(r.status, 403);
   } finally { await cerrar(); }
 });
+
+test('la politica de seguridad del servidor local es identica a la del hosting de Firebase', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { politicaCSP } = await import('../src/server.js');
+  const hosting = JSON.parse(readFileSync(new URL('../firebase/firebase.json', import.meta.url), 'utf8')).hosting;
+  const csp = hosting.headers.flatMap(h => h.headers).find(h => h.key === 'Content-Security-Policy').value;
+  assert.equal(csp, politicaCSP());
+  assert.ok(!/127\.0\.0\.1|localhost/.test(csp), 'el hosting real no debe permitir los emuladores');
+  assert.ok(politicaCSP({ emuladores: true }).includes('http://127.0.0.1:*'));
+  assert.ok(!/script-src[^;]*'unsafe-inline'/.test(csp), 'los scripts no deben permitir codigo en linea');
+});

@@ -123,3 +123,17 @@ Pendiente de este bloque:
 - La tarea `vencerVerificaciones` necesita el plan Blaze (Cloud Scheduler). Mientras tanto, `responderVerificacion` ya vence al vuelo si llega tarde, y la app puede comparar `expira` con la hora.
 - Solo se probó que `functions/index.js` carga y expone las funciones; los envoltorios `onCall` se probarán cuando haya emulador de Functions o proyecto.
 - `analizarTexto` como función y el aviso por push/SMS/llamada siguen en los pasos 5 a 7.
+
+## Avance (2026-11-28): pasos 4 y 5 hechos y probados en los emuladores
+
+- La app web ya funciona con Firebase: ingreso por teléfono (código SMS), crear familia, invitar y unirse con código, verificaciones, alertas y palabra de la familia, todo en tiempo real (`onSnapshot`) en lugar de consultar cada 2 s. Sigue funcionando el modo local de siempre.
+- La pantalla no habla directo con ningún servidor: usa `backend-local.js` o `backend-firebase.js` (mismo contrato). Eso permitió no tocar la interfaz de Axel salvo las pantallas nuevas.
+- Prueba de punta a punta (`cd firebase && npm run e2e`): 3 navegadores contra Auth + Firestore + Functions en emuladores. Verifica también que un código de invitación no se reutiliza y que la sesión sobrevive a recargar.
+- El detector (`src/riesgo.js`) se ejecuta en el teléfono; no hace falta la función `analizarTexto` del plan, y el texto de la llamada no sale del teléfono.
+- El "número de siempre" de cada persona queda por defecto como el teléfono con que ingresó.
+- Hosting configurado en `firebase.json` (sin desplegar), con la política de seguridad de contenido idéntica a la del servidor local.
+
+Sin verificar (necesita la nube real):
+- El **reCAPTCHA invisible** del ingreso por SMS y que la política de seguridad de contenido deje pasar todo lo que necesita. Los emuladores lo omiten. Si falla al probar en el sitio publicado, revisar la consola del navegador por bloqueos de CSP.
+- Que el dominio del sitio publicado esté en *Authentication > Configuración > Dominios autorizados* (`*.web.app` y `*.firebaseapp.com` ya vienen; `localhost` también).
+- Que `vencerVerificaciones` corra cada minuto (ver registros). Mientras tanto la app marca como vencida una verificación al llegar su hora.

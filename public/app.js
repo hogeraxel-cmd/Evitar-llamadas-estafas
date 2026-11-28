@@ -1,18 +1,21 @@
-// App web del prototipo. Todo el texto de la API se inserta con textContent (nunca innerHTML).
-const FAMILIA = 'f1';
+// App web. Todo el texto que viene del servidor se inserta con textContent (nunca innerHTML).
+// Los datos pasan por `backend` (backend-local.js o backend-firebase.js): la pantalla no sabe cual es.
+import { elegirModo, firebaseConfig } from '/config.js';
+const modo = elegirModo();
 const $app = document.getElementById('app');
 const $quien = document.getElementById('quien');
 const $salir = document.getElementById('salir');
 let temporizadores = [];
 let yo = null;
 
-const api = async (ruta, opciones) => {
-  const r = await fetch('/api' + ruta, opciones && { ...opciones, headers: { 'content-type': 'application/json' }, body: JSON.stringify(opciones.body) });
-  const datos = await r.json();
-  if (!r.ok) throw new Error(datos.error || 'Error');
-  return datos;
-};
-const post = (ruta, body) => api(ruta, { method: 'POST', body });
+let backend;
+try {
+  backend = (await import(modo.firebase ? '/backend-firebase.js' : '/backend-local.js')).crear(firebaseConfig, modo);
+} catch (e) {
+  $app.replaceChildren(Object.assign(document.createElement('p'), { className: 'estado mal', textContent: 'No se pudo cargar la app: ' + e.message }));
+  throw e;
+}
+document.getElementById('salir').textContent = backend.etiquetaSalir;
 
 function el(tag, props = {}, ...hijos) {
   const e = document.createElement(tag);
@@ -25,8 +28,9 @@ function el(tag, props = {}, ...hijos) {
   return e;
 }
 function pantalla(...nodos) { limpiar(); $app.replaceChildren(...nodos); }
-function limpiar() { temporizadores.forEach(clearInterval); temporizadores = []; }
-function cada(ms, fn) { fn(); temporizadores.push(setInterval(fn, ms)); }
+// `temporizadores` guarda intervalos (numeros) y funciones para dejar de escuchar (suscripciones).
+const detener = t => (typeof t === 'function' ? t() : clearInterval(t));
+function limpiar() { temporizadores.forEach(detener); temporizadores = []; alertasSub = null; }
 function guardado(k, v) { try { return v === undefined ? localStorage.getItem(k) : localStorage.setItem(k, v); } catch { return null; } }
 // Bloquea un boton mientras espera la respuesta (evita dobles toques).
 async function ocupado(boton, fn) {
@@ -37,21 +41,22 @@ async function ocupado(boton, fn) {
 const mostrar = nodo => requestAnimationFrame(() => nodo.scrollIntoView({ behavior: 'smooth', block: 'start' }));
 
 // ---------- quien eres ----------
-async function elegir() {
+async function elegir() { // solo modo local: se elige a la persona (no hay login real)
   yo = null; $quien.hidden = true; $salir.hidden = true;
-  const miembros = await api(`/familias/${FAMILIA}/miembros`);
+  const miembros = await backend.personas();
   pantalla(
     el('h1', {}, '¿Quién usa este teléfono?'),
     el('p', { class: 'muted' }, 'En el prototipo eliges a la persona. En la versión real se ingresa con su número y un código.'),
-    el('div', { class: 'lista' }, miembros.map(m => el('button', { class: 'btn', type: 'button', onclick: () => entrar(m) }, m.nombre))),
+    el('div', { class: 'lista' }, miembros.map(m => el('button', { class: 'btn', type: 'button', onclick: () => entrar(backend.entrarComo(m)) }, m.nombre))),
   );
 }
 function entrar(m) {
-  yo = m; guardado('yo', m.id);
+  yo = m;
   $quien.textContent = m.nombre; $quien.hidden = false; $salir.hidden = false;
+  backend.marcarVisto?.();
   (m.rol === 'adulto_mayor' ? vistaMayor : vistaFamiliar)();
 }
-$salir.addEventListener('click', elegir);
+$salir.addEventListener('click', async () => { limpiar(); await backend.salir(); inicio(); });
 
 // ---------- Rosa (adulto mayor) ----------
 const corto = m => m.nombre.replace(/\s*\(.*\)\s*$/, '');
@@ -62,7 +67,7 @@ function botonLlamar(m, clase = 'btn primario') {
 }
 
 async function vistaMayor() {
-  const otros = (await api(`/familias/${FAMILIA}/miembros`)).filter(m => m.id !== yo.id);
+  const otros = (await backend.miembros()).filter(m => m.id !== yo.id);
   const zonaOpciones = el('div', { class: 'card', hidden: true });
   const zonaVerif = el('div', { class: 'card', hidden: true });
   const zonaPreguntas = el('div', { class: 'card' });
@@ -79,6 +84,7 @@ async function vistaMayor() {
       el('div', { class: 'lista' }, botones),
     ),
     zonaOpciones, zonaVerif, zonaPreguntas,
+    ...(backend.invitar && yo.admin ? [tarjetaInvitar()] : []),
   );
   preguntas(zonaPreguntas);
   alertas();
@@ -87,9 +93,9 @@ async function vistaMayor() {
 // Las tres formas de comprobar si de verdad es el familiar.
 async function opcionesPara(elegido, zona, zonaVerif) {
   // Se vuelve a pedir: el familiar pudo haber guardado su número hace un rato.
-  const [{ palabra }, miembros] = await Promise.all([
-    api(`/familias/${FAMILIA}/palabra?quien=${encodeURIComponent(yo.id)}`).catch(() => ({ palabra: null })),
-    api(`/familias/${FAMILIA}/miembros`).catch(() => []),
+  const [palabra, miembros] = await Promise.all([
+    backend.palabra().catch(() => null),
+    backend.miembros().catch(() => []),
   ]);
   const m = miembros.find(x => x.id === elegido.id) ?? elegido;
   const nombre = corto(m);
@@ -129,7 +135,7 @@ async function opcionesPara(elegido, zona, zonaVerif) {
 async function verificar(objetivo, zona) {
   limpiarZonaTimers();
   let sol;
-  try { sol = await post('/verificaciones', { solicitanteId: yo.id, objetivoId: objetivo.id }); }
+  try { sol = await backend.crearVerificacion(objetivo.id); }
   catch (e) { zona.hidden = false; zona.replaceChildren(el('p', { class: 'estado mal' }, 'No se pudo conectar. Intente de nuevo.')); mostrar(zona); return; }
   const numero = el('div', { class: 'numero', ariaLabel: `Número ${sol.desafio}` }, sol.desafio);
   const msg = el('p', { class: 'estado pendiente grande' }, sol.mensaje);
@@ -154,27 +160,24 @@ async function verificar(objetivo, zona) {
   };
   tic();
   temporizadores.push(setInterval(tic, 1000));
-  temporizadores.push(setInterval(async () => {
-    try {
-      const v = await api(`/verificaciones/${sol.id}/solicitante?quien=${encodeURIComponent(yo.id)}`);
-      msg.textContent = v.mensaje;
-      msg.className = 'estado grande ' + (v.estado === 'pendiente' ? 'pendiente' : v.estado === 'verificado' ? 'verificado' : 'mal');
-      if (v.estado !== 'pendiente') {
-        numero.hidden = pasos.hidden = reloj.hidden = consejo.hidden = true;
-        llamar.hidden = v.estado === 'verificado'; // si no se confirmó, ofrecer llamar al número de siempre
-        limpiarZonaTimers(); mostrar(zona);
-      }
-    } catch { /* reintenta en el siguiente ciclo */ }
-  }, 1500));
+  temporizadores.push(backend.seguirVerificacion(sol, v => {
+    msg.textContent = v.mensaje;
+    msg.className = 'estado grande ' + (v.estado === 'pendiente' ? 'pendiente' : v.estado === 'verificado' ? 'verificado' : 'mal');
+    if (v.estado !== 'pendiente') {
+      numero.hidden = pasos.hidden = reloj.hidden = consejo.hidden = true;
+      llamar.hidden = v.estado === 'verificado'; // si no se confirmó, ofrecer llamar al número de siempre
+      limpiarZonaTimers(); mostrar(zona);
+    }
+  }));
 }
 function limpiarZonaTimers() { // detiene el seguimiento de una verificacion, conserva el refresco de alertas
-  temporizadores.filter(t => t !== alertasTimer).forEach(clearInterval);
-  temporizadores = temporizadores.filter(t => t === alertasTimer);
+  temporizadores.filter(t => t !== alertasSub).forEach(detener);
+  temporizadores = temporizadores.filter(t => t === alertasSub);
 }
 
 // "¿Es una estafa?": preguntas de Sí/No con botones grandes; escribir queda como opción.
 async function preguntas(zona) {
-  const lista = await api('/preguntas').catch(() => []);
+  const lista = await Promise.resolve(backend.preguntas()).catch(() => []);
   const marcadas = new Set();
   const toggles = lista.map(p => el('button', { class: 'btn toggle', type: 'button', ariaPressed: 'false', onclick: e => {
     const b = e.currentTarget;
@@ -196,7 +199,7 @@ async function preguntas(zona) {
         mostrar(salida); return;
       }
       let r;
-      try { r = await post('/analizar', { texto: area.value, marcadas: [...marcadas] }); }
+      try { r = await backend.analizar({ texto: area.value, marcadas: [...marcadas] }); }
       catch { salida.replaceChildren(el('p', { class: 'estado mal' }, 'No se pudo revisar. Intente de nuevo.')); return; }
       const titulo = { alto: 'Cuidado: parece una estafa.', medio: 'Tenga cuidado.', bajo: 'No vemos señales de estafa.' }[r.nivel];
       salida.replaceChildren(
@@ -215,22 +218,22 @@ async function preguntas(zona) {
 async function vistaFamiliar() {
   const zona = el('div', { class: 'lista' });
   const ajustes = el('details', { class: 'card' });
-  pantalla(el('h1', {}, `Hola, ${yo.nombre.split(' ')[0]}`), zona, el('div', { id: 'zalertas' }), ajustes);
+  pantalla(el('h1', {}, `Hola, ${yo.nombre.split(' ')[0]}`), zona, el('div', { id: 'zalertas' }), ajustes,
+    ...(backend.invitar && yo.admin ? [tarjetaInvitar()] : []));
   ajustesFamiliar(ajustes);
   let mostrando = null;
-  cada(2000, async () => {
-    const pend = await api(`/pendientes?quien=${encodeURIComponent(yo.id)}`).catch(() => []);
+  temporizadores.push(backend.seguirPendientes(async pend => {
     const actual = pend[0]?.id ?? null;
     if (actual === mostrando) return;
     mostrando = actual;
     zona.replaceChildren(...(pend[0] ? [await tarjetaPendiente(pend[0], () => { mostrando = 'fin'; })] : [el('p', { class: 'muted' }, 'Nadie le ha pedido verificar una llamada.')]));
-  });
+  }));
   alertas();
 }
 
 // Lo que un familiar deja preparado para ayudar a Rosa: su número de siempre y la palabra de la familia.
 async function ajustesFamiliar(cont) {
-  const { palabra } = await api(`/familias/${FAMILIA}/palabra?quien=${encodeURIComponent(yo.id)}`).catch(() => ({ palabra: null }));
+  const palabra = await backend.palabra().catch(() => null);
   const tel = el('input', { type: 'tel', id: 'tel', value: yo.telefono ?? '', autocomplete: 'tel', placeholder: '+56 9 …' });
   const pal = el('input', { type: 'text', id: 'pal', autocomplete: 'off', placeholder: palabra ? 'Escribe una nueva para cambiarla' : 'Ej.: una comida o un apodo familiar' });
   const msgTel = el('p', { class: 'muted', role: 'status' });
@@ -242,14 +245,14 @@ async function ajustesFamiliar(cont) {
       el('label', { htmlFor: 'tel' }, el('b', {}, 'Tu número de siempre'), el('br'), el('span', { class: 'muted' }, 'Si alguien llama haciéndose pasar por ti, la app le dirá a tu familia que corte y te llame a este número.')),
       tel,
       el('button', { class: 'btn', type: 'button', onclick: e => ocupado(e.currentTarget, async () => {
-        try { yo = await post(`/miembros/${yo.id}/telefono`, { quienId: yo.id, telefono: tel.value }); tel.value = yo.telefono; msgTel.textContent = 'Número guardado.'; }
+        try { yo = await backend.definirTelefono(tel.value); tel.value = yo.telefono; msgTel.textContent = 'Número guardado.'; }
         catch (err) { msgTel.textContent = err.message; }
       }) }, 'Guardar número'),
       msgTel,
       el('label', { htmlFor: 'pal' }, el('b', {}, 'Palabra de la familia'), el('br'), el('span', { class: 'muted' }, 'Una palabra que solo sepa la familia. No la compartas por mensaje ni en redes: cuéntala en persona.')),
       pal,
       el('button', { class: 'btn', type: 'button', onclick: e => ocupado(e.currentTarget, async () => {
-        try { await post(`/familias/${FAMILIA}/palabra`, { quienId: yo.id, palabra: pal.value }); pal.value = ''; msgPal.textContent = 'Palabra guardada. Cuéntasela a la familia en persona.'; }
+        try { await backend.definirPalabra(pal.value); pal.value = ''; msgPal.textContent = 'Palabra guardada. Cuéntasela a la familia en persona.'; }
         catch (err) { msgPal.textContent = err.message; }
       }) }, 'Guardar palabra'),
       msgPal,
@@ -262,7 +265,7 @@ async function tarjetaPendiente(p, alTerminar) {
   const respuesta = async body => {
     cont.querySelectorAll('button').forEach(b => { b.disabled = true; });
     let r;
-    try { r = await post(`/verificaciones/${p.id}/responder`, { quienId: yo.id, ...body }); }
+    try { r = await backend.responder(p.id, body); }
     catch {
       cont.querySelectorAll('button').forEach(b => { b.disabled = false; });
       cont.append(el('p', { class: 'estado mal' }, 'No se pudo enviar. Intente de nuevo.'));
@@ -317,14 +320,12 @@ async function compuertaPin(cont, continuar) {
 }
 
 // ---------- alertas de la familia ----------
-let alertasTimer = null;
+let alertasSub = null;
 function alertas() {
   const zona = document.getElementById('zalertas') ?? el('div');
   if (!zona.id) { zona.id = 'zalertas'; $app.append(zona); }
   let ultima = null;
-  const pintar = async () => {
-    const lista = await api(`/alertas/${FAMILIA}`).catch(() => null);
-    if (!lista) return;
+  alertasSub = backend.seguirAlertas(lista => {
     // Solo redibuja si cambió: así no parpadea ni el lector de pantalla repite los avisos.
     const firma = lista.map(a => a.id).join();
     if (firma === ultima) return;
@@ -335,16 +336,120 @@ function alertas() {
         el('b', {}, a.gravedad === 'alta' ? 'Alerta alta' : 'Aviso'), el('p', {}, a.texto),
         el('small', {}, new Date(a.cuando).toLocaleTimeString('es-CL')))) : [el('p', { class: 'muted' }, 'Sin avisos por ahora.')]),
     );
+  });
+  temporizadores.push(alertasSub);
+}
+
+// ---------- ingreso con teléfono y familia (solo modo Firebase) ----------
+const campo = (etiqueta, control, ayuda) => el('label', { class: 'campo' }, el('b', {}, etiqueta), ayuda ? el('span', { class: 'muted' }, ayuda) : '', control);
+const mensajeError = err => el('p', { class: 'estado mal', role: 'alert' }, err.message);
+function campoRol() {
+  return el('select', { required: true },
+    el('option', { value: '', selected: true, disabled: true }, 'Elija una opción'),
+    el('option', { value: 'adulto_mayor' }, 'Soy adulto mayor'),
+    el('option', { value: 'familiar' }, 'Soy familiar'));
+}
+
+function pantallaTelefono() {
+  yo = null; $quien.hidden = true; $salir.hidden = true;
+  const tel = el('input', { type: 'tel', autocomplete: 'tel', placeholder: '+56 9 1234 5678', required: true });
+  const error = el('div');
+  const boton = el('button', { class: 'btn primario', type: 'submit' }, 'Enviarme un código');
+  pantalla(
+    el('h1', {}, 'Aló Seguro'),
+    el('p', {}, 'Proteja a su familia de las estafas telefónicas, incluso las que imitan la voz de un familiar.'),
+    el('form', { class: 'card', onsubmit: e => {
+      e.preventDefault();
+      ocupado(boton, async () => {
+        error.replaceChildren();
+        try { await backend.enviarCodigo(tel.value); pantallaCodigo(); }
+        catch (err) { error.replaceChildren(mensajeError(err)); }
+      });
+    } },
+      campo('Su número de celular', tel, 'Le enviaremos un código por mensaje de texto.'),
+      error, boton,
+      el('div', { id: 'recaptcha' }), // verificación anti-abuso de Google (invisible)
+    ),
+  );
+}
+
+function pantallaCodigo() {
+  const codigo = el('input', { type: 'text', inputMode: 'numeric', autocomplete: 'one-time-code', maxLength: 6, required: true });
+  const error = el('div');
+  const boton = el('button', { class: 'btn primario', type: 'submit' }, 'Entrar');
+  pantalla(
+    el('h1', {}, 'Escriba el código'),
+    el('form', { class: 'card', onsubmit: e => {
+      e.preventDefault();
+      ocupado(boton, async () => {
+        error.replaceChildren();
+        try { const m = await backend.confirmarCodigo(codigo.value); m ? entrar(m) : pantallaFamilia(); }
+        catch (err) { error.replaceChildren(mensajeError(err)); }
+      });
+    } },
+      campo('Código de 6 números', codigo, 'Le llegó por mensaje de texto.'),
+      error, boton,
+      el('button', { class: 'btn', type: 'button', onclick: pantallaTelefono }, 'Cambiar de número'),
+    ),
+  );
+}
+
+// Primera vez: crear la familia (queda como administrador) o unirse con un código de invitación.
+function pantallaFamilia() {
+  $quien.hidden = true; $salir.hidden = false;
+  const formulario = (titulo, intro, campos, textoBoton, enviar) => {
+    const error = el('div');
+    const boton = el('button', { class: 'btn primario', type: 'submit' }, textoBoton);
+    return el('form', { class: 'card', onsubmit: e => {
+      e.preventDefault();
+      ocupado(boton, async () => {
+        error.replaceChildren();
+        try { entrar(await enviar()); } catch (err) { error.replaceChildren(mensajeError(err)); }
+      });
+    } }, el('h2', {}, titulo), el('p', { class: 'muted' }, intro), ...campos, error, boton);
   };
-  pintar();
-  alertasTimer = setInterval(pintar, 3000);
-  temporizadores.push(alertasTimer);
+  const famNombre = el('input', { type: 'text', maxLength: 60, required: true, autocomplete: 'off' });
+  const miNombre1 = el('input', { type: 'text', maxLength: 60, required: true, autocomplete: 'name', placeholder: 'Ej.: Camila (hija)' });
+  const rol1 = campoRol();
+  const codigo = el('input', { type: 'text', maxLength: 12, required: true, autocomplete: 'off', autocapitalize: 'characters' });
+  const miNombre2 = el('input', { type: 'text', maxLength: 60, required: true, autocomplete: 'name', placeholder: 'Ej.: Rosa (abuela)' });
+  const rol2 = campoRol();
+  pantalla(
+    el('h1', {}, 'Su familia'),
+    formulario('Crear una familia', 'Usted será quien invite a los demás.',
+      [campo('Nombre de la familia', famNombre), campo('Su nombre', miNombre1), campo('Usted es', rol1)], 'Crear familia',
+      () => backend.crearFamilia({ nombreFamilia: famNombre.value, nombre: miNombre1.value, rol: rol1.value })),
+    formulario('Unirme con un código', 'Pídale el código a quien creó la familia.',
+      [campo('Código de invitación', codigo), campo('Su nombre', miNombre2), campo('Usted es', rol2)], 'Unirme',
+      () => backend.unirse({ codigo: codigo.value, nombre: miNombre2.value, rol: rol2.value })),
+  );
+}
+
+// Solo quien creó la familia invita. El código sirve una vez y vence a las 24 horas.
+function tarjetaInvitar() {
+  const salida = el('div', { role: 'status' });
+  return el('div', { class: 'card' },
+    el('h2', {}, 'Invitar a un familiar'),
+    el('p', { class: 'muted' }, 'Crea un código de un solo uso, válido por 24 horas. Entrégueselo en persona o por mensaje privado.'),
+    el('button', { class: 'btn', type: 'button', onclick: e => ocupado(e.currentTarget, async () => {
+      try {
+        const r = await backend.invitar();
+        salida.replaceChildren(
+          el('p', { class: 'numero codigo' }, r.codigo),
+          el('p', { class: 'muted' }, `Vence el ${new Date(r.vence).toLocaleString('es-CL')}`),
+          el('p', { class: 'muted' }, 'La otra persona abre la app, ingresa con su número y elige «Unirme con un código».'));
+      } catch (err) { salida.replaceChildren(mensajeError(err)); }
+    }) }, 'Crear código de invitación'),
+    salida,
+  );
 }
 
 // ---------- inicio ----------
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
-(async () => {
-  const id = guardado('yo');
-  const m = id && (await api(`/familias/${FAMILIA}/miembros`)).find(x => x.id === id);
-  m ? entrar(m) : elegir();
-})().catch(e => pantalla(el('p', { class: 'estado mal' }, 'No se pudo conectar: ' + e.message)));
+async function inicio() {
+  const m = await backend.iniciar();
+  if (m) return entrar(m);
+  if (backend.modo === 'local') return elegir();
+  return backend.hayUsuario() ? pantallaFamilia() : pantallaTelefono();
+}
+inicio().catch(e => pantalla(el('p', { class: 'estado mal' }, 'No se pudo conectar: ' + e.message)));

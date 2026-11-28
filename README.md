@@ -26,3 +26,7 @@ Rosa toca "Verificar a Nico", Nico crea un PIN, y elige el número que ve Rosa, 
 - `src/riesgo.js`: reglas de riesgo en español.
 - `src/server.js`: API HTTP y archivos estáticos.
 - `public/`: app web (PWA).
+
+## Con Firebase (login por teléfono y datos en la nube)
+
+Con `npm start` abre `http://localhost:3000/?firebase=1` para usar el proyecto de Firebase en vez del servidor local (`?local=1` vuelve atrás). Detalles, emuladores, pruebas y cómo publicarlo en `firebase/README.md`.
