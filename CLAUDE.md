@@ -50,11 +50,18 @@ Prototipo de verificación de familiares y detección de estafas telefónicas. V
 - `public/config.js` lleva el `firebaseConfig` del proyecto (público por diseño; el repo es público).
 - Pruebas: raíz 31 (`npm test`), `firebase/` 33 (`cd firebase && npm test`, necesita Java).
 
+## Hecho (2026-11-28, noche)
+
+- **Probado contra la nube real por Axel**: ingreso con número de prueba en `localhost` (`?firebase=1`) y en el sitio publicado, crear familia, invitar, unirse con código, verificación con final exitoso y final "No estoy hablando con...", alerta visible para toda la familia.
+- **Hosting publicado: `https://alo-seguro.web.app`** (`npx firebase deploy --only hosting`, desde `firebase/`). El reCAPTCHA y la CSP funcionan en el sitio real. El navegador ofrece "Install" (PWA).
+- La CLI no publica carpetas fuera de `firebase/`: un `predeploy` copia `public/` a `firebase/hosting/` (ignorado en git).
+- Anotado para después: las alertas se acumulan para siempre (mostrar solo las recientes o permitir descartar); el pie de página dice "Prototipo de pruebas. Sin datos reales." (cambiar antes de usar con una familia real).
+
 ## Pendientes
 
 - **Etapa 1**: probar con celulares reales en la casa (`npm run red`), idealmente con una persona mayor de verdad, y anotar qué le cuesta.
 - **Etapa 2**: seguir `docs/PLAN-FIREBASE.md`. Proyecto, reglas y funciones ya publicados (2026-11-25). Pasos 2 a 5 listos y probados en emulador; falta probar el ingreso contra la nube (ver abajo) y publicar el sitio.
-- **Probar con la nube real** (Axel): `npm start` y abrir `http://localhost:3000/?firebase=1`; ingresar con uno de los números de prueba; crear familia. Si el ingreso falla, mirar la consola del navegador (reCAPTCHA/CSP no se pudieron probar en emuladores). Después, publicar: `cd firebase && npx firebase deploy --only hosting` (copia `public/` a `firebase/hosting/` con un `predeploy`, porque la CLI no publica carpetas fuera de `firebase/`) y probar en celulares con HTTPS.
+- **Probar en celulares** el sitio `https://alo-seguro.web.app` con dos dispositivos (uno por persona), instalarlo con "Agregar a la pantalla de inicio" y anotar qué cuesta. En iPhone solo funciona instalada desde Safari.
 - Antes de usar con familia real: borrar los números de prueba, restringir la clave por dominio, activar App Check (ver sección Firebase).
 - Push (paso 6) y escalamiento por SMS/llamada (paso 7).
 - Probar el detector con más mensajes reales de estafas en Chile (WhatsApp, "su cuenta será bloqueada", encomiendas retenidas).
