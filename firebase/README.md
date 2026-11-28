@@ -30,6 +30,7 @@ La app (`../public`) habla con sus datos a través de un `backend`: `backend-loc
 - El detector de estafas corre en el teléfono: el texto de la llamada no se envía a ningún servidor.
 
 Publicar la app en internet (HTTPS, necesario para probar en celulares): `npx firebase deploy --only hosting`.
+Firebase solo publica carpetas dentro de `firebase/`, así que antes de publicar `scripts/preparar-hosting.mjs` (declarado como `predeploy`) copia `../public` a `firebase/hosting/` (no se guarda en git). Si cambió `web/`, ejecuta antes `npm run build:web`.
 Las cabeceras de seguridad de esa publicación están en `firebase.json`; una prueba verifica que sean idénticas a las del servidor local.
 
 ## Aún no está

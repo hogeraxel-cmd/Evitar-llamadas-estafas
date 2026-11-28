@@ -29,7 +29,7 @@
     }
   },
   "hosting": {
-    "public": "../public",
+    "public": "hosting",
     "ignore": [
       "**/.*"
     ],
@@ -64,6 +64,9 @@
           }
         ]
       }
+    ],
+    "predeploy": [
+      "node scripts/preparar-hosting.mjs"
     ]
   }
 }

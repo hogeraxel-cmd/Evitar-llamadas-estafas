@@ -54,7 +54,7 @@ Prototipo de verificación de familiares y detección de estafas telefónicas. V
 
 - **Etapa 1**: probar con celulares reales en la casa (`npm run red`), idealmente con una persona mayor de verdad, y anotar qué le cuesta.
 - **Etapa 2**: seguir `docs/PLAN-FIREBASE.md`. Proyecto, reglas y funciones ya publicados (2026-11-25). Pasos 2 a 5 listos y probados en emulador; falta probar el ingreso contra la nube (ver abajo) y publicar el sitio.
-- **Probar con la nube real** (Axel): `npm start` y abrir `http://localhost:3000/?firebase=1`; ingresar con uno de los números de prueba; crear familia. Si el ingreso falla, mirar la consola del navegador (reCAPTCHA/CSP no se pudieron probar en emuladores). Después, publicar: `cd firebase && npx firebase deploy --only hosting` y probar en celulares con HTTPS.
+- **Probar con la nube real** (Axel): `npm start` y abrir `http://localhost:3000/?firebase=1`; ingresar con uno de los números de prueba; crear familia. Si el ingreso falla, mirar la consola del navegador (reCAPTCHA/CSP no se pudieron probar en emuladores). Después, publicar: `cd firebase && npx firebase deploy --only hosting` (copia `public/` a `firebase/hosting/` con un `predeploy`, porque la CLI no publica carpetas fuera de `firebase/`) y probar en celulares con HTTPS.
 - Antes de usar con familia real: borrar los números de prueba, restringir la clave por dominio, activar App Check (ver sección Firebase).
 - Push (paso 6) y escalamiento por SMS/llamada (paso 7).
 - Probar el detector con más mensajes reales de estafas en Chile (WhatsApp, "su cuenta será bloqueada", encomiendas retenidas).
