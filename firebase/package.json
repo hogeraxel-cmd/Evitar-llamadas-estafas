@@ -6,8 +6,10 @@
   "scripts": {
     "emuladores": "firebase emulators:start --project demo-alo-seguro",
     "test": "firebase emulators:exec --only firestore --project demo-alo-seguro \"node --test --test-concurrency=1 test/*.test.js\"",
-    "build:web": "esbuild web/backend-firebase.js --bundle --format=esm --target=es2020 --minify --legal-comments=none --outfile=../public/backend-firebase.js",
-    "e2e": "firebase emulators:exec --only auth,firestore,functions --project demo-alo-seguro \"node e2e/e2e.cjs\""
+    "build:web": "esbuild web/backend-firebase.js --bundle --format=esm --target=es2020 --minify --legal-comments=none --outfile=../public/backend-firebase.js && esbuild web/messaging-sw.js --bundle --format=iife --target=es2020 --minify --legal-comments=none --outfile=../public/firebase-messaging-sw.js",
+    "e2e": "firebase emulators:exec --only auth,firestore,functions --project demo-alo-seguro \"node e2e/e2e.cjs\"",
+    "e2e:push": "node e2e/push-sw.cjs",
+    "e2e:avisos": "node e2e/avisos-ui.cjs"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^4.0.1",

@@ -200,7 +200,128 @@ test('numero de siempre y palabra de la familia: validan y exigen ser miembro', 
 
 test('el modulo de funciones carga y expone todo lo que la app va a llamar', async () => {
   const idx = await import('../functions/index.js');
-  for (const n of ['crearFamilia', 'crearInvitacion', 'unirse', 'definirTelefono', 'definirPalabraClave', 'crearVerificacion', 'responderVerificacion', 'vencerVerificaciones']) {
+  for (const n of ['crearFamilia', 'crearInvitacion', 'unirse', 'definirTelefono', 'definirPalabraClave', 'crearVerificacion', 'responderVerificacion', 'registrarPush', 'quitarPush', 'vencerVerificaciones']) {
     assert.equal(typeof idx[n], 'function', n);
   }
+});
+
+
+// ---------- avisos push ----------
+const tok = n => `token-${n}-`.padEnd(40, 'x');              // 40 caracteres validos
+// FCM falso: guarda lo que se le pide enviar y puede declarar tokens muertos.
+function fcm({ muertos = [], falla = false } = {}) {
+  const enviados = [];
+  const notificar = async (tokens, aviso) => {
+    if (falla) throw new Error('FCM caido');
+    enviados.push({ tokens, aviso });
+    return { invalidos: tokens.filter(t => muertos.includes(t)) };
+  };
+  return { enviados, notificar };
+}
+const tokensDe = async uid => (await db.doc(`usuarios/${uid}`).get()).data().tokensPush ?? [];
+
+test('registrarPush: guarda el token, no repite y conserva solo los 5 telefonos mas recientes', async () => {
+  await familia();
+  assert.deepEqual(await L.registrarPush(db, 'nico', { token: tok(1) }), { dispositivos: 1 });
+  await L.registrarPush(db, 'nico', { token: tok(1) });                      // el mismo telefono otra vez
+  assert.deepEqual(await tokensDe('nico'), [tok(1)]);
+  for (let i = 2; i <= 7; i++) await L.registrarPush(db, 'nico', { token: tok(i) });
+  const t = await tokensDe('nico');
+  assert.equal(t.length, L.MAX_DISPOSITIVOS);
+  assert.deepEqual(t, [tok(3), tok(4), tok(5), tok(6), tok(7)]);
+});
+
+test('registrarPush: valida el token y exige pertenecer a una familia', async () => {
+  await familia();
+  for (const malo of ['', 'corto', 'con espacios y simbolos <script>'.padEnd(40, 'x'), null, 'x'.repeat(5000)]) {
+    await falla(L.registrarPush(db, 'nico', { token: malo }), 'invalid-argument');
+  }
+  await falla(L.registrarPush(db, 'desconocido', { token: tok(1) }), 'permission-denied');
+});
+
+test('quitarPush borra solo ese token y no falla si no existe', async () => {
+  await familia();
+  await L.registrarPush(db, 'nico', { token: tok(1) });
+  await L.registrarPush(db, 'nico', { token: tok(2) });
+  await L.quitarPush(db, 'nico', { token: tok(1) });
+  assert.deepEqual(await tokensDe('nico'), [tok(2)]);
+  await L.quitarPush(db, 'nico', { token: tok(9) });
+  await L.quitarPush(db, 'nadie', { token: tok(1) });
+});
+
+test('al pedir una verificacion, solo Nico recibe el aviso, con quien pide y sin el numero', async () => {
+  await familia();
+  await L.registrarPush(db, 'nico', { token: tok(1) });
+  await L.registrarPush(db, 'camila', { token: tok(2) });
+  const f = fcm();
+  const r = await L.crearVerificacion(db, 'rosa', { objetivoId: 'nico' }, { ahora: T0, notificar: f.notificar });
+  assert.equal(f.enviados.length, 1);
+  assert.deepEqual(f.enviados[0].tokens, [tok(1)]);                        // Camila no
+  const a = f.enviados[0].aviso;
+  assert.match(a.titulo, /Rosa está verificando una llamada/);
+  assert.match(a.cuerpo, /Abre Aló Seguro/);
+  assert.ok(!JSON.stringify(a).includes(r.desafio), 'el aviso no debe revelar el numero correcto');
+  assert.equal(a.vence, T0 + L.VIGENCIA_VERIFICACION_MS);
+});
+
+test('si Rosa toca dos veces no se vuelve a molestar a Nico', async () => {
+  await familia();
+  await L.registrarPush(db, 'nico', { token: tok(1) });
+  const f = fcm();
+  await L.crearVerificacion(db, 'rosa', { objetivoId: 'nico' }, { ahora: T0, notificar: f.notificar });
+  await L.crearVerificacion(db, 'rosa', { objetivoId: 'nico' }, { ahora: T0 + 3000, notificar: f.notificar });
+  assert.equal(f.enviados.length, 1);
+});
+
+test('sin telefonos registrados no se llama a FCM', async () => {
+  await familia();
+  const f = fcm();
+  await L.crearVerificacion(db, 'rosa', { objetivoId: 'nico' }, { ahora: T0, notificar: f.notificar });
+  assert.equal(f.enviados.length, 0);
+});
+
+test('los tokens que FCM dice que ya no existen se borran', async () => {
+  await familia();
+  await L.registrarPush(db, 'nico', { token: tok(1) });
+  await L.registrarPush(db, 'nico', { token: tok(2) });
+  const f = fcm({ muertos: [tok(1)] });
+  await L.crearVerificacion(db, 'rosa', { objetivoId: 'nico' }, { ahora: T0, notificar: f.notificar });
+  assert.deepEqual(await tokensDe('nico'), [tok(2)]);
+});
+
+test('si FCM falla, la verificacion se crea igual', async () => {
+  await familia();
+  await L.registrarPush(db, 'nico', { token: tok(1) });
+  const f = fcm({ falla: true });
+  const r = await L.crearVerificacion(db, 'rosa', { objetivoId: 'nico' }, { ahora: T0, notificar: f.notificar });
+  assert.equal((await db.doc(`verificaciones/${r.id}`).get()).data().estado, 'pendiente');
+  const out = await L.responderVerificacion(db, 'nico', { id: r.id, noSoyYo: true }, { ahora: T0 + 1000, notificar: f.notificar });
+  assert.equal(out.estado, 'no_soy_yo');                                   // y la alerta tambien
+  assert.equal((await alertas()).length, 1);
+});
+
+test('estafa confirmada: suena el telefono de toda la familia, menos el de quien respondio', async () => {
+  await familia();
+  for (const [u, n] of [['rosa', 1], ['nico', 2], ['camila', 3]]) await L.registrarPush(db, u, { token: tok(n) });
+  const r = await L.crearVerificacion(db, 'rosa', { objetivoId: 'nico' }, { ahora: T0 });
+  const f = fcm();
+  await L.responderVerificacion(db, 'nico', { id: r.id, noSoyYo: true }, { ahora: T0 + 1000, notificar: f.notificar });
+  assert.equal(f.enviados.length, 1);
+  assert.deepEqual(f.enviados[0].tokens.sort(), [tok(1), tok(3)]);         // Rosa y Camila; Nico no
+  assert.equal(f.enviados[0].aviso.titulo, 'Alerta: intento de estafa');
+  assert.match(f.enviados[0].aviso.cuerpo, /alguien llamó a Rosa haciéndose pasar por Nico/);
+});
+
+test('las verificaciones confirmadas, equivocadas o vencidas NO hacen sonar a la familia', async () => {
+  await familia();
+  for (const [u, n] of [['rosa', 1], ['nico', 2], ['camila', 3]]) await L.registrarPush(db, u, { token: tok(n) });
+  const f = fcm();
+  const ok = await L.crearVerificacion(db, 'rosa', { objetivoId: 'nico' }, { ahora: T0 });
+  await L.responderVerificacion(db, 'nico', { id: ok.id, eleccion: ok.desafio }, { ahora: T0 + 1000, notificar: f.notificar });
+  const mal = await L.crearVerificacion(db, 'rosa', { objetivoId: 'nico' }, { ahora: T0 + 2000 });
+  const equivocado = (await db.doc(`verificaciones/${mal.id}`).get()).data().opciones.find(o => o !== mal.desafio);
+  await L.responderVerificacion(db, 'nico', { id: mal.id, eleccion: equivocado }, { ahora: T0 + 3000, notificar: f.notificar });
+  const tarde = await L.crearVerificacion(db, 'rosa', { objetivoId: 'nico' }, { ahora: T0 + 10_000 });
+  await L.responderVerificacion(db, 'nico', { id: tarde.id, eleccion: tarde.desafio }, { ahora: T0 + 10_000 + L.VIGENCIA_VERIFICACION_MS, notificar: f.notificar });
+  assert.equal(f.enviados.length, 0);
 });

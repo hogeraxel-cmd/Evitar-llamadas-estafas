@@ -137,3 +137,18 @@ Sin verificar (necesita la nube real):
 - El **reCAPTCHA invisible** del ingreso por SMS y que la política de seguridad de contenido deje pasar todo lo que necesita. Los emuladores lo omiten. Si falla al probar en el sitio publicado, revisar la consola del navegador por bloqueos de CSP.
 - Que el dominio del sitio publicado esté en *Authentication > Configuración > Dominios autorizados* (`*.web.app` y `*.firebaseapp.com` ya vienen; `localhost` también).
 - Que `vencerVerificaciones` corra cada minuto (ver registros). Mientras tanto la app marca como vencida una verificación al llegar su hora.
+
+## Avance (2026-11-28, noche): paso 6, avisos push (en código y probado hasta donde se puede sin un teléfono real)
+
+Hecho:
+- Funciones `registrarPush` y `quitarPush`; tokens en `usuarios/{uid}.tokensPush` (no en el miembro: así la familia no los lee).
+- `crearVerificacion` avisa al familiar (solo la primera vez). `responderVerificacion` avisa a toda la familia, menos a quien respondió, **solo** en alerta alta.
+- FCM se inyecta como dependencia (`notificar`), así la lógica se prueba sin red: quién recibe qué, que no se repita, que no revele el número, que un fallo de FCM no rompa la verificación, y que los tokens muertos se borren. 44 pruebas.
+- App web: botón "Activar avisos" en 4 estados (activas, inactivas, bloqueadas, no soportado). Al salir, ese teléfono deja de recibir los avisos de esa cuenta; al volver a ingresar se restaura solo.
+- Íconos PNG 192 y 512 y manifiesto actualizado (Android los necesita para instalar y para las notificaciones).
+
+Probado en un navegador sin pantalla: el proceso de avisos recibe un push con la forma que usa FCM y pide mostrar la notificación correcta.
+
+**No probado (necesita un teléfono o navegador real con la nube):** la entrega de punta a punta por los servidores de Google, el permiso real del navegador y que la API de FCM esté habilitada. El navegador de pruebas no concede el permiso de notificaciones a los procesos de segundo plano, por eso `e2e:push` intercepta `showNotification` en vez de mostrar una notificación de verdad.
+
+Decisión: la clave `vapidKey` es pública y vive en `public/config.js`.

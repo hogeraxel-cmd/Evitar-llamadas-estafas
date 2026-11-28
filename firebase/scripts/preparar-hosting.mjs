@@ -7,11 +7,13 @@ import { fileURLToPath } from 'node:url';
 const origen = fileURLToPath(new URL('../../public', import.meta.url));
 const destino = fileURLToPath(new URL('../hosting', import.meta.url));
 
-// Sin este archivo la app en modo Firebase no carga: se genera con `npm run build:web`.
-await access(`${origen}/backend-firebase.js`).catch(() => {
-  console.error('Falta public/backend-firebase.js. Ejecute: npm run build:web');
-  process.exit(1);
-});
+// Sin estos archivos la app en modo Firebase (o sus avisos) no funciona: se generan con `npm run build:web`.
+for (const archivo of ['backend-firebase.js', 'firebase-messaging-sw.js']) {
+  await access(`${origen}/${archivo}`).catch(() => {
+    console.error(`Falta public/${archivo}. Ejecute: npm run build:web`);
+    process.exit(1);
+  });
+}
 await rm(destino, { recursive: true, force: true });
 await cp(origen, destino, { recursive: true, filter: ruta => !/[\\/]\.[^\\/]+$/.test(ruta) });   // sin archivos ocultos
 console.log('Hosting: public/ copiado a firebase/hosting/');

@@ -25,7 +25,7 @@ beforeEach(async () => {
     await setDoc(doc(db, 'familias/f1'), { nombre: 'Los Perez' });
     for (const [uid, nombre, rol] of [['rosa', 'Rosa', 'adulto_mayor'], ['nico', 'Nico', 'familiar'], ['camila', 'Camila', 'familiar']]) {
       await setDoc(doc(db, `familias/f1/miembros/${uid}`), { nombre, rol, telefono: '+56 9 1111 1111' });
-      await setDoc(doc(db, `usuarios/${uid}`), { familiaId: 'f1' });
+      await setDoc(doc(db, `usuarios/${uid}`), { familiaId: 'f1', tokensPush: ['token-secreto-de-' + uid] });
     }
     await setDoc(doc(db, 'familias/f1/ajustes/palabra'), { palabra: 'chancho' });
     await setDoc(doc(db, 'familias/f2'), { nombre: 'Otra' });
@@ -132,4 +132,16 @@ test('un miembro solo puede marcar su propio "vistoEn" con la hora del servidor'
   await assertSucceeds(updateDoc(doc(db, 'familias/f1/miembros/nico'), { vistoEn: serverTimestamp() }));
   await assertFails(updateDoc(doc(db, 'familias/f1/miembros/nico'), { vistoEn: 123 })); // hora inventada
   await assertFails(updateDoc(doc(db, 'familias/f1/miembros/camila'), { vistoEn: serverTimestamp() })); // el de otro
+});
+
+test('los tokens de avisos de un telefono solo los lee su dueno y nadie los escribe desde el celular', async () => {
+  const mio = await assertSucceeds(getDoc(doc(como('nico'), 'usuarios/nico')));
+  assert.deepEqual(mio.data().tokensPush, ['token-secreto-de-nico']);
+  await assertFails(getDoc(doc(como('camila'), 'usuarios/nico')));           // ni siquiera de la misma familia
+  await assertFails(getDoc(doc(como('rosa'), 'usuarios/nico')));
+  await assertFails(updateDoc(doc(como('nico'), 'usuarios/nico'), { tokensPush: ['otro'] }));
+  await assertFails(updateDoc(doc(como('camila'), 'usuarios/nico'), { tokensPush: ['mio'] }));
+  // y el perfil que ve la familia (miembros) no trae tokens
+  const m = await assertSucceeds(getDoc(doc(como('camila'), 'familias/f1/miembros/nico')));
+  assert.ok(!('tokensPush' in m.data()));
 });

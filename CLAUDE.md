@@ -48,7 +48,7 @@ Prototipo de verificación de familiares y detección de estafas telefónicas. V
 - `firebase/e2e/e2e.cjs` (`npm run e2e`, necesita Playwright y Java): 3 navegadores, login por teléfono, familia, invitación, verificación, alerta. Pasa limpio.
 - Política de contenido (CSP) en `src/server.js` (`politicaCSP`) y en `firebase/firebase.json` (hosting): una prueba exige que sean idénticas. Permite `*.googleapis.com`, `*.cloudfunctions.net`, `*.run.app` y reCAPTCHA; `style-src` lleva `'unsafe-inline'` por reCAPTCHA.
 - `public/config.js` lleva el `firebaseConfig` del proyecto (público por diseño; el repo es público).
-- Pruebas: raíz 31 (`npm test`), `firebase/` 33 (`cd firebase && npm test`, necesita Java).
+- Pruebas: raíz 31 (`npm test`), `firebase/` 33 (`cd firebase && npm test`, necesita Java; ahora 44, ver abajo).
 
 ## Hecho (2026-11-28, noche)
 
@@ -57,12 +57,20 @@ Prototipo de verificación de familiares y detección de estafas telefónicas. V
 - La CLI no publica carpetas fuera de `firebase/`: un `predeploy` copia `public/` a `firebase/hosting/` (ignorado en git).
 - Anotado para después: las alertas se acumulan para siempre (mostrar solo las recientes o permitir descartar); el pie de página dice "Prototipo de pruebas. Sin datos reales." (cambiar antes de usar con una familia real).
 
+## Hecho (2026-11-28, avisos push)
+
+- Paso 6 (avisos push) escrito y probado **sin entrega real**: funciones `registrarPush`/`quitarPush`, `crearVerificacion` avisa al familiar y `responderVerificacion` a la familia (solo alertas altas), todo con FCM inyectado. `firebase/web/messaging-sw.js` genera `public/firebase-messaging-sw.js` (`npm run build:web` genera ambos bundles; los dos se guardan en git).
+- Tokens en `usuarios/{uid}.tokensPush` (solo los lee su dueño). `vapidKey` pública en `public/config.js`.
+- Pruebas nuevas: `firebase/` 44 (`npm test`), `npm run e2e:push` (proceso de avisos) y `npm run e2e:avisos` (tarjeta en 4 estados). La entrega real NO está probada: falta publicar funciones y hosting y probar con un teléfono o navegador real.
+- Para publicar: `cd firebase && npx firebase deploy --only functions` y luego `npx firebase deploy --only hosting`.
+
 ## Pendientes
 
 - **Etapa 1**: probar con celulares reales en la casa (`npm run red`), idealmente con una persona mayor de verdad, y anotar qué le cuesta.
 - **Etapa 2**: seguir `docs/PLAN-FIREBASE.md`. Proyecto, reglas y funciones ya publicados (2026-11-25). Pasos 2 a 5 listos y probados en emulador; falta probar el ingreso contra la nube (ver abajo) y publicar el sitio.
 - **Probar en celulares** el sitio `https://alo-seguro.web.app` con dos dispositivos (uno por persona), instalarlo con "Agregar a la pantalla de inicio" y anotar qué cuesta. En iPhone solo funciona instalada desde Safari.
 - Antes de usar con familia real: borrar los números de prueba, restringir la clave por dominio, activar App Check (ver sección Firebase).
-- Push (paso 6) y escalamiento por SMS/llamada (paso 7).
+- **Probar los avisos push de verdad** (publicar funciones y hosting; activar avisos en un navegador o celular; que otra persona pida una verificación). Si no llegan: registros de `crearVerificacion` en la consola y que la API de Firebase Cloud Messaging V1 esté habilitada.
+- Escalamiento por SMS/llamada si el familiar no responde ni tiene la app (paso 7).
 - Probar el detector con más mensajes reales de estafas en Chile (WhatsApp, "su cuenta será bloqueada", encomiendas retenidas).
 - Huella/rostro en vez del PIN y telefonía (revisión legal).

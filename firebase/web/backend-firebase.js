@@ -7,6 +7,7 @@ import { initializeApp } from 'firebase/app';
 import { getAuth, RecaptchaVerifier, signInWithPhoneNumber, signOut, connectAuthEmulator } from 'firebase/auth';
 import { getFirestore, doc, getDoc, getDocs, collection, query, where, orderBy, onSnapshot, updateDoc, serverTimestamp, connectFirestoreEmulator } from 'firebase/firestore';
 import { getFunctions, httpsCallable, connectFunctionsEmulator } from 'firebase/functions';
+import { getMessaging, getToken, deleteToken, isSupported } from 'firebase/messaging';
 import { analizar, PREGUNTAS } from '../../src/riesgo.js';
 import { vistaSolicitante, vistaObjetivo, estadoEfectivo } from '../functions/src/textos.js';
 
@@ -44,7 +45,7 @@ function normalizarTelefono(t) {
   throw new Error('Escriba su número con el código del país, por ejemplo +56 9 1234 5678.');
 }
 
-export function crear(config, { emulador = false } = {}) {
+export function crear(config, { emulador = false, vapidKey } = {}) {
   // En modo emulador se usa un proyecto de PRUEBA (demo-): asi, aunque los emuladores estuvieran apagados,
   // la app jamas llegaria al proyecto real.
   const app = initializeApp(emulador ? { ...config, projectId: 'demo-alo-seguro' } : config);
@@ -79,8 +80,40 @@ export function crear(config, { emulador = false } = {}) {
     return yo;
   }
 
+  // ---- avisos push (no existen en los emuladores, que no incluyen mensajeria) ----
+  const clave = () => `fcm_${yo?.id}`;
+  const leerLocal = k => { try { return localStorage.getItem(k); } catch { return null; } };
+  const guardarLocal = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { /* sin almacenamiento */ } };
+  const obtenerToken = () => getToken(getMessaging(app), { vapidKey });
+  const notificaciones = emulador || !vapidKey ? undefined : {
+    // 'activas' | 'inactivas' | 'bloqueadas' | 'no-soportado'
+    async estado() {
+      if (typeof Notification === 'undefined' || !(await isSupported().catch(() => false))) return 'no-soportado';
+      if (Notification.permission === 'denied') return 'bloqueadas';
+      return Notification.permission === 'granted' && leerLocal(clave()) ? 'activas' : 'inactivas';
+    },
+    // Debe llamarse desde un toque de la persona: el navegador no deja pedir el permiso de otra forma.
+    async activar() {
+      if (Notification.permission !== 'granted' && (await Notification.requestPermission()) !== 'granted') {
+        throw new Error('No se activaron los avisos: el navegador no dio permiso.');
+      }
+      let token;
+      try { token = await obtenerToken(); } catch { token = null; }
+      if (!token) throw new Error('No se pudieron activar los avisos en este teléfono. Intente de nuevo.');
+      await llamar('registrarPush', { token });
+      guardarLocal(clave(), token);
+    },
+    async desactivar() {
+      const t = leerLocal(clave());
+      if (t) await llamar('quitarPush', { token: t }).catch(() => {});
+      try { await deleteToken(getMessaging(app)); } catch { /* ya no estaba */ }
+      guardarLocal(clave(), null);
+    },
+  };
+
   return {
     modo: 'firebase',
+    notificaciones,
     etiquetaSalir: 'Salir',
 
     // ---- sesion ----
@@ -99,10 +132,21 @@ export function crear(config, { emulador = false } = {}) {
       confirmacion = null;
       return perfil();
     },
-    async salir() { yo = null; confirmacion = null; await signOut(auth); },
+    async salir() {
+      // Este telefono deja de recibir los avisos de esta cuenta (si otra persona entra aqui, no recibe los ajenos).
+      const t = yo && leerLocal(clave());
+      if (t) await llamar('quitarPush', { token: t }).catch(() => {});
+      yo = null; confirmacion = null;
+      await signOut(auth);
+    },
     marcarVisto() {
       // Unico dato que el celular escribe: avisa a la familia que esta persona ya usa la app.
       if (yo) updateDoc(doc(db, `familias/${yo.familiaId}/miembros/${yo.id}`), { vistoEn: serverTimestamp() }).catch(() => {});
+      // Si los avisos ya estaban activados en este telefono, se renueva el token (cambia de vez en cuando)
+      // y se restaura despues de volver a ingresar.
+      if (notificaciones && typeof Notification !== 'undefined' && Notification.permission === 'granted' && leerLocal(clave())) {
+        obtenerToken().then(t => { if (t) { guardarLocal(clave(), t); return llamar('registrarPush', { token: t }); } }).catch(() => {});
+      }
     },
 
     // ---- familia e invitaciones ----

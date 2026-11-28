@@ -1,6 +1,6 @@
 // App web. Todo el texto que viene del servidor se inserta con textContent (nunca innerHTML).
 // Los datos pasan por `backend` (backend-local.js o backend-firebase.js): la pantalla no sabe cual es.
-import { elegirModo, firebaseConfig } from '/config.js';
+import { elegirModo, firebaseConfig, vapidKey } from '/config.js';
 const modo = elegirModo();
 const $app = document.getElementById('app');
 const $quien = document.getElementById('quien');
@@ -10,7 +10,7 @@ let yo = null;
 
 let backend;
 try {
-  backend = (await import(modo.firebase ? '/backend-firebase.js' : '/backend-local.js')).crear(firebaseConfig, modo);
+  backend = (await import(modo.firebase ? '/backend-firebase.js' : '/backend-local.js')).crear(firebaseConfig, { ...modo, vapidKey });
 } catch (e) {
   $app.replaceChildren(Object.assign(document.createElement('p'), { className: 'estado mal', textContent: 'No se pudo cargar la app: ' + e.message }));
   throw e;
@@ -83,7 +83,7 @@ async function vistaMayor() {
       el('p', {}, 'No transfiera nada. ¿Quién dice ser?'),
       el('div', { class: 'lista' }, botones),
     ),
-    zonaOpciones, zonaVerif, zonaPreguntas,
+    zonaOpciones, zonaVerif, zonaPreguntas, tarjetaAvisos(),
     ...(backend.invitar && yo.admin ? [tarjetaInvitar()] : []),
   );
   preguntas(zonaPreguntas);
@@ -218,7 +218,7 @@ async function preguntas(zona) {
 async function vistaFamiliar() {
   const zona = el('div', { class: 'lista' });
   const ajustes = el('details', { class: 'card' });
-  pantalla(el('h1', {}, `Hola, ${yo.nombre.split(' ')[0]}`), zona, el('div', { id: 'zalertas' }), ajustes,
+  pantalla(el('h1', {}, `Hola, ${yo.nombre.split(' ')[0]}`), zona, tarjetaAvisos(), el('div', { id: 'zalertas' }), ajustes,
     ...(backend.invitar && yo.admin ? [tarjetaInvitar()] : []));
   ajustesFamiliar(ajustes);
   let mostrando = null;
@@ -423,6 +423,32 @@ function pantallaFamilia() {
       [campo('Código de invitación', codigo), campo('Su nombre', miNombre2), campo('Usted es', rol2)], 'Unirme',
       () => backend.unirse({ codigo: codigo.value, nombre: miNombre2.value, rol: rol2.value })),
   );
+}
+
+// Avisos en este teléfono (push): sin esto, quien debe confirmar solo ve el pedido con la app abierta.
+function tarjetaAvisos() {
+  const n = backend.notificaciones;
+  if (!n) return '';
+  const cont = el('div', { class: 'card', 'aria-live': 'polite' });
+  const pintar = async () => {
+    const estado = await n.estado();
+    const boton = (texto, accion, clase = 'btn primario') => el('button', { class: clase, type: 'button', onclick: e => ocupado(e.currentTarget, async () => {
+      try { await accion(); } catch (err) { cont.append(mensajeError(err)); return; }
+      pintar();
+    }) }, texto);
+    const contenido = {
+      activas: [el('h2', {}, 'Avisos activos en este teléfono'), el('p', { class: 'muted' }, 'Le sonará aunque la app esté cerrada.'), boton('Desactivar avisos', n.desactivar, 'btn')],
+      inactivas: [el('h2', {}, 'Reciba los avisos en este teléfono'),
+        el('p', {}, 'Para que le suene cuando alguien le pida confirmar una llamada, aunque la app esté cerrada.'), boton('Activar avisos', n.activar)],
+      bloqueadas: [el('h2', {}, 'Los avisos están bloqueados'),
+        el('p', {}, 'Este navegador tiene bloqueados los avisos de esta página. Toque el candado junto a la dirección, permita las notificaciones y recargue la página.')],
+      'no-soportado': [el('h2', {}, 'Avisos no disponibles aquí'),
+        el('p', {}, 'Este navegador no permite avisos. En iPhone: toque Compartir, luego «Agregar a inicio de pantalla», y abra Aló Seguro desde su ícono.')],
+    }[estado];
+    cont.replaceChildren(...contenido);
+  };
+  pintar().catch(() => cont.replaceChildren());
+  return cont;
 }
 
 // Solo quien creó la familia invita. El código sirve una vez y vence a las 24 horas.

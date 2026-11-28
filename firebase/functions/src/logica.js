@@ -4,6 +4,7 @@
 // Cada funcion recibe `db` (Firestore de firebase-admin), el `uid` de quien llama (ya autenticado
 // por Firebase) y los datos. Todas aceptan `ahora` para poder probarlas con un reloj falso.
 import { randomInt, createHash } from 'node:crypto';
+import { FieldValue } from 'firebase-admin/firestore';
 import { ESTADOS, nombreCorto, vistaSolicitante } from './textos.js';
 
 export { ESTADOS, nombreCorto };
@@ -18,6 +19,7 @@ export const ROLES = ['adulto_mayor', 'familiar'];
 export const VIGENCIA_VERIFICACION_MS = 120_000;
 export const VIGENCIA_INVITACION_MS = 24 * 3600_000;   // plan: la invitacion vence en 24 h
 export const MAX_INTENTOS_INVITACION = 10;             // por persona y por hora
+export const MAX_DISPOSITIVOS = 5;                     // telefonos con avisos por persona
 const NUM_OPCIONES = 6;
 const ALFABETO = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // sin 0/O/1/I
 
@@ -112,6 +114,49 @@ export async function unirse(db, uid, datos, { ahora = Date.now() } = {}) {
   });
 }
 
+// ---------- avisos push ----------
+// Los tokens de cada telefono se guardan en usuarios/{uid}.tokensPush, que SOLO lee su dueno
+// (los miembros de la familia leen los perfiles de los demas, pero no este documento).
+export async function registrarPush(db, uid, { token }) {
+  const t = String(token ?? '');
+  if (!/^[A-Za-z0-9_:.\-]{20,4096}$/.test(t)) throw new ErrorApp('invalid-argument', 'El teléfono no envió un identificador válido para los avisos.');
+  return db.runTransaction(async tx => {
+    const ref = refUsuario(db, uid);
+    const u = await tx.get(ref);
+    if (!u.exists) throw new ErrorApp('permission-denied', 'No pertenece a ninguna familia');
+    const tokens = (u.data().tokensPush ?? []).filter(x => x !== t);
+    tokens.push(t);
+    const quedan = tokens.slice(-MAX_DISPOSITIVOS);          // si hay muchos, se descartan los mas antiguos
+    tx.update(ref, { tokensPush: quedan });
+    return { dispositivos: quedan.length };
+  });
+}
+
+export async function quitarPush(db, uid, { token }) {
+  await refUsuario(db, uid).update({ tokensPush: FieldValue.arrayRemove(String(token ?? '')) }).catch(() => {});
+  return { ok: true };
+}
+
+// Manda un aviso a las personas `uids`. `notificar(tokens, aviso)` es quien habla con FCM (se inyecta, asi
+// la logica se prueba sin red) y devuelve { invalidos: [...] }: esos tokens ya no existen y se borran.
+// Un fallo al avisar NUNCA debe romper la verificacion: se registra y se sigue.
+async function avisar(db, notificar, uids, aviso) {
+  if (!notificar || !uids.length) return;
+  try {
+    const snaps = await db.getAll(...uids.map(u => refUsuario(db, u)));
+    const dueno = new Map();                                  // token -> documento del usuario
+    for (const s of snaps) for (const t of (s.data()?.tokensPush ?? [])) dueno.set(t, s.ref);
+    if (!dueno.size) return;
+    const { invalidos = [] } = (await notificar([...dueno.keys()], aviso)) ?? {};
+    await Promise.all(invalidos.map(t => dueno.get(t)?.update({ tokensPush: FieldValue.arrayRemove(t) })));
+  } catch (e) {
+    console.error('No se pudo enviar el aviso push:', e?.message ?? e);
+  }
+}
+async function miembrosDeFamilia(db, familiaId) {
+  return (await db.collection(`familias/${familiaId}/miembros`).get()).docs.map(d => d.id);
+}
+
 // ---------- perfil y palabra de la familia ----------
 // El "numero de siempre": Rosa puede cortar y llamar ahi, aunque el familiar no tenga la app.
 export async function definirTelefono(db, uid, { telefono }) {
@@ -135,8 +180,8 @@ export async function definirPalabraClave(db, uid, { palabra }, { ahora = Date.n
 }
 
 // ---------- verificaciones ----------
-export async function crearVerificacion(db, uid, { objetivoId }, { ahora = Date.now(), vigenciaMs = VIGENCIA_VERIFICACION_MS } = {}) {
-  return db.runTransaction(async tx => {
+export async function crearVerificacion(db, uid, { objetivoId }, { ahora = Date.now(), vigenciaMs = VIGENCIA_VERIFICACION_MS, notificar } = {}) {
+  const { vista, nueva } = await db.runTransaction(async tx => {
     const familiaId = await familiaDe(tx, db, uid);
     if (!objetivoId || typeof objetivoId !== 'string') throw new ErrorApp('invalid-argument', 'Falta a quién verificar');
     if (objetivoId === uid) throw new ErrorApp('invalid-argument', 'No se puede verificar a uno mismo');
@@ -153,7 +198,7 @@ export async function crearVerificacion(db, uid, { objetivoId }, { ahora = Date.
     const vigente = previas.docs.find(d => d.data().expira > ahora);
     if (vigente) {
       const priv = await tx.get(vigente.ref.collection('privado').doc('desafio'));
-      return vistaSolicitante({ id: vigente.id, ...vigente.data() }, priv.data().desafio);
+      return { vista: vistaSolicitante({ id: vigente.id, ...vigente.data() }, priv.data().desafio), nueva: null };
     }
 
     const desafio = dosDigitos();
@@ -168,8 +213,17 @@ export async function crearVerificacion(db, uid, { objetivoId }, { ahora = Date.
     };
     tx.set(ref, v);
     tx.set(ref.collection('privado').doc('desafio'), { desafio });
-    return vistaSolicitante({ id: ref.id, ...v }, desafio);
+    return { vista: vistaSolicitante({ id: ref.id, ...v }, desafio), nueva: { id: ref.id, solicitante: v.solicitante } };
   });
+  // Solo la PRIMERA vez: si Rosa toca dos veces se reusa la pendiente y no se vuelve a molestar a Nico.
+  if (nueva) {
+    await avisar(db, notificar, [objetivoId], {
+      titulo: `${nueva.solicitante} está verificando una llamada`,
+      cuerpo: `¿Estás hablando con ${nueva.solicitante}? Abre Aló Seguro y toca el número que te diga.`,
+      url: '/', tag: `verif-${nueva.id}`, vence: ahora + vigenciaMs,
+    });
+  }
+  return vista;
 }
 
 function nuevaAlerta(db, tx, v, gravedad, textoAlerta, ahora) {
@@ -179,9 +233,11 @@ function textoVencida(v) {
   return `${v.solicitante} pidió verificar a ${v.objetivo} y no hubo respuesta. Conviene llamar a ${v.objetivo} por otro medio.`;
 }
 
-export async function responderVerificacion(db, uid, { id, eleccion, noSoyYo = false }, { ahora = Date.now() } = {}) {
+export async function responderVerificacion(db, uid, { id, eleccion, noSoyYo = false }, { ahora = Date.now(), notificar } = {}) {
   if (!id || typeof id !== 'string') throw new ErrorApp('invalid-argument', 'Falta la verificación');
-  return db.runTransaction(async tx => {
+  let alertaAlta = null;
+  const vista = await db.runTransaction(async tx => {
+    alertaAlta = null;                                         // la transaccion puede reintentarse
     const ref = db.doc(`verificaciones/${id}`);
     const [snap, priv] = await Promise.all([tx.get(ref), tx.get(db.doc(`verificaciones/${id}/privado/desafio`))]);
     if (!snap.exists) throw new ErrorApp('not-found', 'Verificación inexistente');
@@ -197,7 +253,9 @@ export async function responderVerificacion(db, uid, { id, eleccion, noSoyYo = f
     }
     if (noSoyYo === true) {
       tx.update(ref, { estado: ESTADOS.NO_SOY_YO });
-      nuevaAlerta(db, tx, v, 'alta', `Intento de estafa: alguien llamó a ${v.solicitante} haciéndose pasar por ${v.objetivo}. ${v.objetivo} confirmó que no estaba llamando.`, ahora);
+      const texto = `Intento de estafa: alguien llamó a ${v.solicitante} haciéndose pasar por ${v.objetivo}. ${v.objetivo} confirmó que no estaba llamando.`;
+      nuevaAlerta(db, tx, v, 'alta', texto, ahora);
+      alertaAlta = { familiaId: v.familiaId, id: v.id, texto };
       return vistaSolicitante({ ...v, estado: ESTADOS.NO_SOY_YO }, desafio);
     }
     if (String(eleccion) === desafio) {
@@ -208,6 +266,12 @@ export async function responderVerificacion(db, uid, { id, eleccion, noSoyYo = f
     nuevaAlerta(db, tx, v, 'media', `${v.solicitante} pidió verificar a ${v.objetivo} y se eligió un número equivocado. No se pudo confirmar la llamada.`, ahora);
     return vistaSolicitante({ ...v, estado: ESTADOS.RECHAZADO }, desafio);
   });
+  // Solo las alertas ALTAS hacen sonar los telefonos de la familia (menos el de quien acaba de responder).
+  if (alertaAlta) {
+    const familia = (await miembrosDeFamilia(db, alertaAlta.familiaId)).filter(m => m !== uid);
+    await avisar(db, notificar, familia, { titulo: 'Alerta: intento de estafa', cuerpo: alertaAlta.texto, url: '/', tag: `alerta-${alertaAlta.id}` });
+  }
+  return vista;
 }
 
 // Pasa a "expirado" las verificaciones que se quedaron sin respuesta y avisa a la familia.

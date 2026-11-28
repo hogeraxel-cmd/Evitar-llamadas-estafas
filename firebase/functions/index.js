@@ -2,6 +2,7 @@
 // Region: Santiago. Debe coincidir con la ubicacion de Firestore elegida al crear el proyecto.
 import { initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
+import { getMessaging } from 'firebase-admin/messaging';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import * as L from './src/logica.js';
@@ -12,6 +13,21 @@ const REGION = 'southamerica-west1';
 // "not a valid location". La tarea va en Sao Paulo, que es la region mas cercana que lo tiene;
 // igual escribe en Firestore (Santiago) sin problema.
 const REGION_TAREA = 'southamerica-east1';
+
+// Habla con Firebase Cloud Messaging. Los avisos son solo de DATOS: el telefono decide como mostrarlos
+// (firebase-messaging-sw.js), asi no se duplican. TTL corto: un pedido de verificacion vence en 2 minutos,
+// no sirve entregarlo mas tarde. Devuelve los tokens que ya no existen para que se borren.
+const TOKEN_MUERTO = ['messaging/registration-token-not-registered', 'messaging/invalid-registration-token'];
+async function notificar(tokens, aviso) {
+  const r = await getMessaging().sendEachForMulticast({
+    tokens,
+    data: { titulo: aviso.titulo, cuerpo: aviso.cuerpo, url: aviso.url ?? '/', tag: aviso.tag ?? '' },
+    webpush: { headers: { Urgency: 'high', TTL: '120' } },
+  });
+  const invalidos = [];
+  r.responses.forEach((x, i) => { if (!x.success && TOKEN_MUERTO.includes(x.error?.code)) invalidos.push(tokens[i]); });
+  return { invalidos };
+}
 
 // Exige sesion (Firebase Auth) y traduce los errores de la logica a errores que la app entiende.
 // El uid sale SIEMPRE de la sesion, nunca de lo que mande el celular.
@@ -32,8 +48,10 @@ export const crearInvitacion = llamable(L.crearInvitacion);
 export const unirse = llamable(L.unirse);
 export const definirTelefono = llamable(L.definirTelefono);
 export const definirPalabraClave = llamable(L.definirPalabraClave);
-export const crearVerificacion = llamable(L.crearVerificacion);
-export const responderVerificacion = llamable(L.responderVerificacion);
+export const crearVerificacion = llamable((db, uid, datos) => L.crearVerificacion(db, uid, datos, { notificar }));
+export const responderVerificacion = llamable((db, uid, datos) => L.responderVerificacion(db, uid, datos, { notificar }));
+export const registrarPush = llamable(L.registrarPush);
+export const quitarPush = llamable(L.quitarPush);
 
 export const vencerVerificaciones = onSchedule({ region: REGION_TAREA, schedule: 'every 1 minutes' }, async () => {
   await L.vencerPendientes(getFirestore());

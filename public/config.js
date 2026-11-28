@@ -10,6 +10,9 @@ export const firebaseConfig = {
   appId: '1:916954641840:web:2c5912ce1e61c375909275',
 };
 
+// Clave PUBLICA para avisos push (Configuracion del proyecto > Cloud Messaging > Certificados push web).
+export const vapidKey = 'BM8UlWLTV7fPPSH1E5Crzx5wqTQuEePivPPhPGPaLa5ra8J-n2m4EIjQI9U1Og_NzgypznVPr2zEqV9zZYZpsIU';
+
 const guardar = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { /* sin almacenamiento */ } };
 const leer = k => { try { return localStorage.getItem(k); } catch { return null; } };
 
