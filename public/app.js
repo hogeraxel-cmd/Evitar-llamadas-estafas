@@ -436,10 +436,11 @@ function tarjetaAvisos() {
       try { await accion(); } catch (err) { cont.append(mensajeError(err)); return; }
       if (repintar) pintar();
     }) }, texto);
+    const resultado = el('p', { class: 'muted', role: 'status' });   // un solo mensaje: se reemplaza, no se acumula
     const contenido = {
       activas: [el('h2', {}, 'Avisos activos en este teléfono'), el('p', { class: 'muted' }, 'Le sonará aunque la app esté cerrada.'),
-        boton('Probar un aviso ahora', async () => { await n.probar(); cont.append(el('p', { class: 'muted', role: 'status' }, 'Le enviamos un aviso de prueba. Si no lo ve, revise que el navegador y el sistema permitan las notificaciones.')); }, 'btn', false),
-        boton('Desactivar avisos', n.desactivar, 'btn')],
+        boton('Probar un aviso ahora', async () => { await n.probar(); resultado.textContent = 'Le enviamos un aviso de prueba. Si no lo ve, revise que el navegador y el sistema permitan las notificaciones.'; }, 'btn', false),
+        boton('Desactivar avisos', n.desactivar, 'btn'), resultado],
       inactivas: [el('h2', {}, 'Reciba los avisos en este teléfono'),
         el('p', {}, 'Para que le suene cuando alguien le pida confirmar una llamada, aunque la app esté cerrada.'), boton('Activar avisos', n.activar)],
       bloqueadas: [el('h2', {}, 'Los avisos están bloqueados'),
