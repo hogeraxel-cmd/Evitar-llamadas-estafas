@@ -102,3 +102,7 @@ Prototipo de verificación de familiares y detección de estafas telefónicas. V
 - Escalamiento por SMS/llamada si el familiar no responde ni tiene la app (paso 7).
 - Probar el detector con más mensajes reales de estafas en Chile (WhatsApp, "su cuenta será bloqueada", encomiendas retenidas).
 - Huella/rostro en vez del PIN y telefonía (revisión legal).
+
+## Hecho (2026-11-29, ícono)
+
+- Nuevo ícono: auricular blanco con insignia de visto verde sobre azul marino (#14305A). Archivos: `public/icon.svg`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png` (con margen seguro), `apple-touch-icon.png`, y el SVG del encabezado en `public/index.html`. Caché del service worker: `alo-seguro-v7`. Falta publicar el hosting.
