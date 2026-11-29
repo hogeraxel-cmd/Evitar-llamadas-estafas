@@ -38,6 +38,7 @@ const PUERTO = 3961;
 
   console.log('· Estado "inactivas" (Rosa y un familiar ven la tarjeta; se activa y se desactiva)');
   const rosa = await abrir('inactivas', 'Rosa');
+  await rosa.locator('details.mas', { hasText: 'Más opciones' }).locator('summary').click();   // para Rosa la tarjeta esta en "Más opciones"
   await rosa.getByRole('heading', { name: 'Reciba los avisos en este teléfono' }).waitFor();
   await rosa.getByRole('button', { name: 'Activar avisos' }).click();
   await rosa.getByRole('heading', { name: 'Avisos activos en este teléfono' }).waitFor();

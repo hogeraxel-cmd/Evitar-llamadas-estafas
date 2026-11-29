@@ -152,3 +152,11 @@ Probado en un navegador sin pantalla: el proceso de avisos recibe un push con la
 **No probado (necesita un teléfono o navegador real con la nube):** la entrega de punta a punta por los servidores de Google, el permiso real del navegador y que la API de FCM esté habilitada. El navegador de pruebas no concede el permiso de notificaciones a los procesos de segundo plano, por eso `e2e:push` intercepta `showNotification` en vez de mostrar una notificación de verdad.
 
 Decisión: la clave `vapidKey` es pública y vive en `public/config.js`.
+
+## Avance (2026-11-29): preparación para el piloto familiar
+
+Código listo y probado en emuladores (falta publicarlo y probarlo en la nube):
+- Rediseño completo de la interfaz (ver `public/styles.css`): tipografía Atkinson Hyperlegible incluida en la app, letra ajustable (normal, grande, muy grande), modo oscuro, íconos con texto, botones grandes, una acción principal por pantalla, "Más opciones" plegable, alertas recientes (14 días, máx. 5), aviso de "sin conexión" y foco al título al cambiar de pantalla (lectores de pantalla).
+- Consentimiento obligatorio y versionado; `aceptarCondiciones`; `eliminarCuenta`; `limpiarAntiguos` (90 días). Páginas `/privacidad.html` y `/ayuda.html`.
+- Íconos de instalación (maskable y de iPhone) y metaetiquetas para iPhone.
+- Preparación del abogado y del piloto: `docs/PREGUNTAS-ABOGADO.md` y `docs/PLAN-PILOTO.md`.

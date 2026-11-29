@@ -2,6 +2,7 @@
 // Region: Santiago. Debe coincidir con la ubicacion de Firestore elegida al crear el proyecto.
 import { initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
+import { getAuth } from 'firebase-admin/auth';
 import { getMessaging } from 'firebase-admin/messaging';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
@@ -55,9 +56,19 @@ export const definirTelefono = llamable(L.definirTelefono);
 export const definirPalabraClave = llamable(L.definirPalabraClave);
 export const crearVerificacion = llamable((db, uid, datos) => L.crearVerificacion(db, uid, datos, { notificar }));
 export const responderVerificacion = llamable((db, uid, datos) => L.responderVerificacion(db, uid, datos, { notificar }));
+export const aceptarCondiciones = llamable(L.aceptarCondiciones);
+// Borra tambien la cuenta de acceso; si ya no existia (se interrumpio antes), no es un error.
+const borrarAuth = uid => getAuth().deleteUser(uid).catch(e => { if (e.code !== 'auth/user-not-found') throw e; });
+export const eliminarCuenta = llamable((db, uid, datos) => L.eliminarCuenta(db, uid, datos, { borrarAuth }));
 export const registrarPush = llamable(L.registrarPush);
 export const quitarPush = llamable(L.quitarPush);
 
 export const vencerVerificaciones = onSchedule({ region: REGION_TAREA, schedule: 'every 1 minutes' }, async () => {
   await L.vencerPendientes(getFirestore());
+});
+
+// Retencion: cada dia se borran las verificaciones y alertas de mas de 90 dias (ver L.DIAS_RETENCION).
+export const limpiarAntiguos = onSchedule({ region: REGION_TAREA, schedule: 'every day 03:30', timeZone: 'America/Santiago' }, async () => {
+  const r = await L.limpiarAntiguos(getFirestore());
+  console.log(JSON.stringify({ evento: 'limpieza', ...r }));
 });

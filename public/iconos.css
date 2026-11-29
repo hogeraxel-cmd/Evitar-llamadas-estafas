@@ -1,0 +1,38 @@
+/* GENERADO por firebase/scripts/generar-iconos-css.mjs. No editar a mano. */
+:root{
+  --i-check:url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M5%2012.5l4.5%204.5L19%207.5'%2F%3E%3C%2Fsvg%3E");
+  --i-alerta:url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M12%203.5l9.5%2016.5h-19z'%2F%3E%3Cpath%20d%3D'M12%2010v4.5'%2F%3E%3Cpath%20d%3D'M12%2017.3v.1'%2F%3E%3C%2Fsvg%3E");
+  --i-escudo:url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M12%203l8%203v5.5c0%204.7-3.2%208-8%209.5-4.8-1.5-8-4.8-8-9.5V6z'%2F%3E%3C%2Fsvg%3E");
+  --i-escudo-ok:url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M12%203l8%203v5.5c0%204.7-3.2%208-8%209.5-4.8-1.5-8-4.8-8-9.5V6z'%2F%3E%3Cpath%20d%3D'M8.5%2012l2.5%202.5L15.5%209.5'%2F%3E%3C%2Fsvg%3E");
+  --i-campana:url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M6%2016.5V11a6%206%200%201%201%2012%200v5.5l1.5%202h-15z'%2F%3E%3Cpath%20d%3D'M10%2021h4'%2F%3E%3C%2Fsvg%3E");
+  --i-telefono:url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M5.5%204h3.2l1.6%204-2%201.3a11%2011%200%200%200%205.4%205.4l1.3-2%204%201.6v3.2a2%202%200%200%201-2%202A15.5%2015.5%200%200%201%203.5%206a2%202%200%200%201%202-2z'%2F%3E%3C%2Fsvg%3E");
+  --i-persona-mas:url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M9%2011a4%204%200%201%200%200-8%204%204%200%200%200%200%208z'%2F%3E%3Cpath%20d%3D'M2.5%2020.5a6.5%206.5%200%200%201%2013%200'%2F%3E%3Cpath%20d%3D'M18%208v6'%2F%3E%3Cpath%20d%3D'M15%2011h6'%2F%3E%3C%2Fsvg%3E");
+  --i-basura:url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M4%207h16'%2F%3E%3Cpath%20d%3D'M9%207V4h6v3'%2F%3E%3Cpath%20d%3D'M6%207l1%2013h10l1-13'%2F%3E%3Cpath%20d%3D'M10%2011v6'%2F%3E%3Cpath%20d%3D'M14%2011v6'%2F%3E%3C%2Fsvg%3E");
+  --i-flecha:url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M9%205l7%207-7%207'%2F%3E%3C%2Fsvg%3E");
+  --i-reloj:url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Ccircle%20cx%3D'12'%20cy%3D'12'%20r%3D'9'%2F%3E%3Cpath%20d%3D'M12%207v5l3%202'%2F%3E%3C%2Fsvg%3E");
+  --i-candado:url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M6%2011h12v9H6z'%2F%3E%3Cpath%20d%3D'M8.5%2011V8a3.5%203.5%200%200%201%207%200v3'%2F%3E%3C%2Fsvg%3E");
+  --i-info:url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Ccircle%20cx%3D'12'%20cy%3D'12'%20r%3D'9'%2F%3E%3Cpath%20d%3D'M12%2011v5'%2F%3E%3Cpath%20d%3D'M12%207.6v.1'%2F%3E%3C%2Fsvg%3E");
+  --i-cerrar:url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M6%206l12%2012'%2F%3E%3Cpath%20d%3D'M18%206L6%2018'%2F%3E%3C%2Fsvg%3E");
+  --i-ayuda:url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Ccircle%20cx%3D'12'%20cy%3D'12'%20r%3D'9'%2F%3E%3Cpath%20d%3D'M9.5%209.6a2.5%202.5%200%201%201%203.5%202.3c-.7.4-1%201-1%201.7'%2F%3E%3Cpath%20d%3D'M12%2017.2v.1'%2F%3E%3C%2Fsvg%3E");
+  --i-salir:url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M10%204H5v16h5'%2F%3E%3Cpath%20d%3D'M15%208l4%204-4%204'%2F%3E%3Cpath%20d%3D'M9%2012h10'%2F%3E%3C%2Fsvg%3E");
+  --i-mensaje:url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M4%205h16v11H9l-5%204z'%2F%3E%3C%2Fsvg%3E");
+  --i-ojo:url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%20stroke%3D'black'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%3E%3Cpath%20d%3D'M2.5%2012S6%205.5%2012%205.5%2021.5%2012%2021.5%2012%2018%2018.5%2012%2018.5%202.5%2012%202.5%2012z'%2F%3E%3Ccircle%20cx%3D'12'%20cy%3D'12'%20r%3D'2.8'%2F%3E%3C%2Fsvg%3E");
+}
+.ico{display:inline-block;width:1.3em;height:1.3em;flex:none;background:currentColor;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat;vertical-align:-.25em}
+.ico-check{--i:var(--i-check)}
+.ico-alerta{--i:var(--i-alerta)}
+.ico-escudo{--i:var(--i-escudo)}
+.ico-escudo-ok{--i:var(--i-escudo-ok)}
+.ico-campana{--i:var(--i-campana)}
+.ico-telefono{--i:var(--i-telefono)}
+.ico-persona-mas{--i:var(--i-persona-mas)}
+.ico-basura{--i:var(--i-basura)}
+.ico-flecha{--i:var(--i-flecha)}
+.ico-reloj{--i:var(--i-reloj)}
+.ico-candado{--i:var(--i-candado)}
+.ico-info{--i:var(--i-info)}
+.ico-cerrar{--i:var(--i-cerrar)}
+.ico-ayuda{--i:var(--i-ayuda)}
+.ico-salir{--i:var(--i-salir)}
+.ico-mensaje{--i:var(--i-mensaje)}
+.ico-ojo{--i:var(--i-ojo)}

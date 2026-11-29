@@ -5,9 +5,9 @@
 // por Firebase) y los datos. Todas aceptan `ahora` para poder probarlas con un reloj falso.
 import { randomInt, createHash } from 'node:crypto';
 import { FieldValue } from 'firebase-admin/firestore';
-import { ESTADOS, nombreCorto, vistaSolicitante } from './textos.js';
+import { ESTADOS, nombreCorto, vistaSolicitante, VERSION_CONSENTIMIENTO } from './textos.js';
 
-export { ESTADOS, nombreCorto };
+export { ESTADOS, nombreCorto, VERSION_CONSENTIMIENTO };
 
 export class ErrorApp extends Error {
   // codigo usa los mismos nombres que HttpsError: 'invalid-argument', 'permission-denied',
@@ -20,6 +20,7 @@ export const VIGENCIA_VERIFICACION_MS = 120_000;
 export const VIGENCIA_INVITACION_MS = 24 * 3600_000;   // plan: la invitacion vence en 24 h
 export const MAX_INTENTOS_INVITACION = 10;             // por persona y por hora
 export const MAX_DISPOSITIVOS = 5;                     // telefonos con avisos por persona
+export const DIAS_RETENCION = 90;                      // verificaciones y alertas se borran solas despues de este tiempo
 const NUM_OPCIONES = 6;
 const ALFABETO = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // sin 0/O/1/I
 
@@ -38,6 +39,10 @@ function texto(valor, campo, { min = 1, max = 60 } = {}) {
   if (v.length < min) throw new ErrorApp('invalid-argument', `Falta ${campo}`);
   if (v.length > max) throw new ErrorApp('invalid-argument', `${campo} es demasiado largo`);
   return v;
+}
+// Nadie entra sin aceptar las condiciones vigentes: se guarda que version aceptó y cuándo.
+function exigirConsentimiento(datos) {
+  if (datos?.consentimiento !== VERSION_CONSENTIMIENTO) throw new ErrorApp('failed-precondition', 'Debe aceptar las condiciones de uso y de privacidad para continuar.');
 }
 function telefonoOpcional(t) {
   const v = limpiarTelefono(t);
@@ -59,12 +64,13 @@ export async function crearFamilia(db, uid, datos, { ahora = Date.now() } = {}) 
   const nombre = texto(datos?.nombre, 'el nombre');
   if (!ROLES.includes(datos?.rol)) throw new ErrorApp('invalid-argument', 'Rol invalido');
   const telefono = telefonoOpcional(datos?.telefono);
+  exigirConsentimiento(datos);
   return db.runTransaction(async tx => {
     if ((await tx.get(refUsuario(db, uid))).exists) throw new ErrorApp('failed-precondition', 'Ya pertenece a una familia');
     const familiaRef = db.collection('familias').doc();
     tx.set(familiaRef, { nombre: nombreFamilia, creada: ahora });
     tx.set(familiaRef.collection('miembros').doc(uid), { nombre, rol: datos.rol, admin: true, telefono, creada: ahora });
-    tx.set(refUsuario(db, uid), { familiaId: familiaRef.id });
+    tx.set(refUsuario(db, uid), { familiaId: familiaRef.id, consentimiento: { version: VERSION_CONSENTIMIENTO, cuando: ahora } });
     return { familiaId: familiaRef.id };
   });
 }
@@ -99,6 +105,7 @@ export async function unirse(db, uid, datos, { ahora = Date.now() } = {}) {
   const nombre = texto(datos?.nombre, 'el nombre');
   if (!ROLES.includes(datos?.rol)) throw new ErrorApp('invalid-argument', 'Rol invalido');
   const telefono = telefonoOpcional(datos?.telefono);
+  exigirConsentimiento(datos);                                  // antes de contar el intento: no lo gasta
   const codigo = String(datos?.codigo ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   await contarIntento(db, uid, ahora);
   return db.runTransaction(async tx => {
@@ -108,10 +115,87 @@ export async function unirse(db, uid, datos, { ahora = Date.now() } = {}) {
     if (!codigo || !inv.exists || inv.data().usada || inv.data().vence <= ahora) throw new ErrorApp('not-found', 'Código inválido o vencido');
     const { familiaId } = inv.data();
     tx.set(db.doc(`familias/${familiaId}/miembros/${uid}`), { nombre, rol: datos.rol, admin: false, telefono, creada: ahora });
-    tx.set(refUsuario(db, uid), { familiaId });
+    tx.set(refUsuario(db, uid), { familiaId, consentimiento: { version: VERSION_CONSENTIMIENTO, cuando: ahora } });
     tx.update(refInv, { usada: true, usadaPor: uid, usadaEn: ahora });   // un solo uso
     return { familiaId };
   });
+}
+
+// Quien ya tenía cuenta antes de las condiciones (o si cambian) las acepta aquí.
+export async function aceptarCondiciones(db, uid, { version }, { ahora = Date.now() } = {}) {
+  if (version !== VERSION_CONSENTIMIENTO) throw new ErrorApp('failed-precondition', 'Las condiciones cambiaron. Recargue la página e intente de nuevo.');
+  const ref = refUsuario(db, uid);
+  return db.runTransaction(async tx => {
+    if (!(await tx.get(ref)).exists) throw new ErrorApp('permission-denied', 'No pertenece a ninguna familia');
+    tx.update(ref, { consentimiento: { version, cuando: ahora } });
+    return { ok: true };
+  });
+}
+
+// ---------- borrar datos ----------
+async function borrarVarios(refs) { await Promise.all(refs.map(r => r.delete())); }
+
+// Una verificacion, su numero secreto y las alertas que nacieron de ella.
+async function borrarVerificacion(db, ref) {
+  const alertas = await db.collection('alertas').where('solicitudId', '==', ref.id).get();
+  await borrarVarios(alertas.docs.map(d => d.ref));
+  await ref.collection('privado').doc('desafio').delete();
+  await ref.delete();
+}
+
+async function borrarFamilia(db, familiaId) {
+  const vs = await db.collection('verificaciones').where('familiaId', '==', familiaId).get();
+  for (const v of vs.docs) await borrarVerificacion(db, v.ref);
+  const [alertas, invitaciones] = await Promise.all([
+    db.collection('alertas').where('familiaId', '==', familiaId).get(),
+    db.collection('invitaciones').where('familiaId', '==', familiaId).get(),
+  ]);
+  await borrarVarios([...alertas.docs, ...invitaciones.docs].map(d => d.ref));
+  await db.doc(`familias/${familiaId}/ajustes/palabra`).delete();
+  await db.doc(`familias/${familiaId}`).delete();
+}
+
+// Derecho a borrar los propios datos. Se borra: la cuenta, el perfil dentro de la familia, los telefonos
+// con avisos, las verificaciones en que participó (y las alertas que nacieron de ellas, que mencionan
+// nombres) y las invitaciones que creó. Si era la unica persona, desaparece la familia; si era quien la
+// administraba y quedan otras, pasa a la mas antigua. Se puede repetir sin problema si algo se interrumpe.
+// `borrarAuth(uid)` borra la cuenta de acceso (se inyecta para poder probarlo sin Firebase Auth).
+export async function eliminarCuenta(db, uid, { confirmar } = {}, { borrarAuth } = {}) {
+  if (confirmar !== true) throw new ErrorApp('failed-precondition', 'Falta confirmar que quiere borrar sus datos.');
+  const u = await refUsuario(db, uid).get();
+  const familiaId = u.exists ? u.data().familiaId : null;
+  if (familiaId) {
+    for (const campo of ['solicitanteId', 'objetivoId']) {
+      const vs = await db.collection('verificaciones').where(campo, '==', uid).get();
+      for (const v of vs.docs) await borrarVerificacion(db, v.ref);
+    }
+    const refMiembro = db.doc(`familias/${familiaId}/miembros/${uid}`);
+    const eraAdmin = (await refMiembro.get()).data()?.admin === true;
+    await refMiembro.delete();
+    const quedan = await db.collection(`familias/${familiaId}/miembros`).get();
+    if (quedan.empty) await borrarFamilia(db, familiaId);
+    else if (eraAdmin && !quedan.docs.some(d => d.data().admin === true)) {
+      const masAntiguo = quedan.docs.slice().sort((a, b) => (a.data().creada ?? 0) - (b.data().creada ?? 0))[0];
+      await masAntiguo.ref.update({ admin: true });
+    }
+  }
+  const invitaciones = await db.collection('invitaciones').where('creadaPor', '==', uid).get();
+  await borrarVarios(invitaciones.docs.map(d => d.ref));
+  await Promise.all([refUsuario(db, uid).delete(), db.doc(`intentosInvitacion/${uid}`).delete()]);
+  if (borrarAuth) await borrarAuth(uid);                       // al final: si falla, se puede reintentar
+  return { ok: true };
+}
+
+// Retencion: lo que ya no sirve se borra solo. Corre una vez al dia (functions/index.js).
+export async function limpiarAntiguos(db, { ahora = Date.now(), dias = DIAS_RETENCION, tope = 400 } = {}) {
+  const limite = ahora - dias * 86400_000;
+  const [vs, alertas] = await Promise.all([
+    db.collection('verificaciones').where('creada', '<', limite).limit(tope).get(),
+    db.collection('alertas').where('cuando', '<', limite).limit(tope).get(),
+  ]);
+  for (const v of vs.docs) await borrarVerificacion(db, v.ref);
+  await borrarVarios(alertas.docs.map(d => d.ref));
+  return { verificaciones: vs.size, alertas: alertas.size };
 }
 
 // ---------- avisos push ----------

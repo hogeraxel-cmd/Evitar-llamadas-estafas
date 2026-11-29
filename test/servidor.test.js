@@ -59,3 +59,27 @@ test('la politica de seguridad del servidor local es identica a la del hosting d
   assert.ok(politicaCSP({ emuladores: true }).includes('http://127.0.0.1:*'));
   assert.ok(!/script-src[^;]*'unsafe-inline'/.test(csp), 'los scripts no deben permitir codigo en linea');
 });
+
+test('la pagina de privacidad dice lo mismo que lo que se acepta y lo que el servidor hace', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { VERSION_CONSENTIMIENTO } = await import('../firebase/functions/src/textos.js');
+  const pagina = readFileSync(new URL('../public/privacidad.html', import.meta.url), 'utf8');
+  assert.ok(pagina.includes(VERSION_CONSENTIMIENTO), 'la version de las condiciones debe coincidir con la que se acepta');
+  const dias = Number(readFileSync(new URL('../firebase/functions/src/logica.js', import.meta.url), 'utf8').match(/DIAS_RETENCION = (\d+)/)[1]);
+  assert.ok(pagina.includes(`${dias} días`), `la pagina debe decir ${dias} días, que es lo que borra el servidor`);
+  assert.ok(!/<script(?![^>]*src=)/.test(pagina), 'sin scripts en linea (la CSP no los permite)');
+});
+
+test('las paginas de ayuda y privacidad se sirven y la app guarda para uso sin conexion solo archivos que existen', async () => {
+  const { readFileSync, existsSync } = await import('node:fs');
+  const { base, cerrar } = await levantar();
+  try {
+    for (const ruta of ['/ayuda.html', '/privacidad.html', '/iconos.css', '/texto.js', '/fonts/atkinson-hyperlegible-latin-400-normal.woff2']) {
+      assert.equal((await fetch(base + ruta)).status, 200, ruta);
+    }
+    const sw = readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8');
+    const lista = [...sw.match(/const ARCHIVOS = \[(.*?)\];/s)[1].matchAll(/'([^']+)'/g)].map(m => m[1]);
+    assert.ok(lista.length > 8);
+    for (const f of lista) assert.ok(f === '/' || existsSync(new URL(`../public${f}`, import.meta.url)), `falta ${f}: sin el, la app no se instala`);
+  } finally { await cerrar(); }
+});

@@ -10,7 +10,7 @@ import { getFunctions, httpsCallable, connectFunctionsEmulator } from 'firebase/
 import { getMessaging, getToken, deleteToken, isSupported, onMessage } from 'firebase/messaging';
 import { tituloAviso, opcionesAviso } from './aviso.js';
 import { analizar, PREGUNTAS } from '../../src/riesgo.js';
-import { vistaSolicitante, vistaObjetivo, estadoEfectivo } from '../functions/src/textos.js';
+import { vistaSolicitante, vistaObjetivo, estadoEfectivo, VERSION_CONSENTIMIENTO } from '../functions/src/textos.js';
 
 const REGION = 'southamerica-west1';   // debe coincidir con functions/index.js
 
@@ -77,7 +77,7 @@ export function crear(config, { emulador = false, vapidKey } = {}) {
     const { familiaId } = us.data();
     const m = await getDoc(doc(db, `familias/${familiaId}/miembros/${u.uid}`));
     if (!m.exists()) return null;
-    yo = comoMiembro(familiaId, m);
+    yo = { ...comoMiembro(familiaId, m), consentimientoOk: us.data().consentimiento?.version === VERSION_CONSENTIMIENTO };
     return yo;
   }
 
@@ -174,8 +174,25 @@ export function crear(config, { emulador = false, vapidKey } = {}) {
 
     // ---- familia e invitaciones ----
     // El numero con que ingreso es su "numero de siempre" por defecto (se puede cambiar despues).
-    async crearFamilia(datos) { await llamar('crearFamilia', { ...datos, telefono: auth.currentUser?.phoneNumber }); return perfil(); },
-    async unirse(datos) { await llamar('unirse', { ...datos, telefono: auth.currentUser?.phoneNumber }); return perfil(); },
+    // `aceptoCondiciones` lo marca la pantalla de condiciones; el servidor exige la version vigente.
+    async crearFamilia({ aceptoCondiciones, ...datos }) {
+      await llamar('crearFamilia', { ...datos, telefono: auth.currentUser?.phoneNumber, consentimiento: aceptoCondiciones ? VERSION_CONSENTIMIENTO : undefined });
+      return perfil();
+    },
+    async unirse({ aceptoCondiciones, ...datos }) {
+      await llamar('unirse', { ...datos, telefono: auth.currentUser?.phoneNumber, consentimiento: aceptoCondiciones ? VERSION_CONSENTIMIENTO : undefined });
+      return perfil();
+    },
+    // Quien ya tenia cuenta antes de las condiciones (o si cambian) las acepta al volver a ingresar.
+    async aceptarCondiciones() { await llamar('aceptarCondiciones', { version: VERSION_CONSENTIMIENTO }); if (yo) yo.consentimientoOk = true; },
+    // Borra la cuenta y los datos (el servidor decide que se va con ella). Despues, limpia lo de este telefono.
+    async eliminarCuenta() {
+      await llamar('eliminarCuenta', { confirmar: true });
+      try { await deleteToken(getMessaging(app)); } catch { /* sin avisos activados */ }
+      guardarLocal(clave(), null);
+      yo = null; confirmacion = null;
+      try { await signOut(auth); } catch { /* la cuenta de acceso ya no existe */ }
+    },
     invitar: () => llamar('crearInvitacion'),
 
     // ---- lecturas ----

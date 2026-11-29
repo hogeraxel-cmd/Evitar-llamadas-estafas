@@ -32,3 +32,7 @@ export function vistaObjetivo(v) {
 // Si ya paso la hora de vencimiento pero la tarea programada aun no lo marco, la app lo trata como vencido.
 export const estadoEfectivo = (v, ahora = Date.now()) =>
   v.estado === ESTADOS.PENDIENTE && ahora >= v.expira ? ESTADOS.EXPIRADO : v.estado;
+
+// Version de las condiciones de uso y de privacidad que la persona acepta al ingresar. Si cambian, se sube
+// este valor y todos deben volver a aceptarlas. Debe coincidir con lo que dice public/privacidad.html.
+export const VERSION_CONSENTIMIENTO = '2026-11-piloto-1';

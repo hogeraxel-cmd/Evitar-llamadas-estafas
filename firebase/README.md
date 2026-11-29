@@ -6,11 +6,12 @@ Pasos 2 y 3 de `../docs/PLAN-FIREBASE.md`. Esta carpeta es independiente de la a
 ```bash
 cd firebase
 npm install
-npm test          # levanta el emulador de Firestore, corre 44 pruebas y lo apaga
+npm test          # levanta el emulador de Firestore, corre 54 pruebas y lo apaga
 npm run build:web # empaqueta la app web para Firebase en ../public/backend-firebase.js
 npm run e2e       # 3 navegadores contra los emuladores (login, familia, verificacion); necesita Playwright
 npm run e2e:push  # el proceso de avisos push recibe un mensaje y pide mostrar la notificacion correcta
 npm run e2e:avisos # la tarjeta "Avisos en este telefono" en sus 4 estados
+npm run e2e:texto  # con la letra "muy grande" y en 320 px nada se sale de la pantalla
 ```
 
 Necesita Java (para el emulador) y Node 20+. No hace falta cuenta ni proyecto de Firebase: usa el proyecto de prueba `demo-alo-seguro`.
@@ -44,6 +45,13 @@ Las cabeceras de seguridad de esa publicación están en `firebase.json`; una pr
 - Si FCM falla o un token ya no existe, la verificación sigue igual y el token muerto se borra.
 - Requiere la API **Firebase Cloud Messaging API (V1)** habilitada en el proyecto (suele venir activa) y la clave pública `vapidKey` en `../public/config.js`.
 - En iPhone solo funciona con la app **agregada a la pantalla de inicio** (iOS 16.4 o más nuevo).
+
+## Piloto: consentimiento, borrar datos y retención
+
+- **Consentimiento:** `crearFamilia` y `unirse` exigen la versión vigente (`VERSION_CONSENTIMIENTO` en `functions/src/textos.js`) y la guardan en `usuarios/{uid}.consentimiento` con la fecha. Quien ya tenía cuenta la acepta con `aceptarCondiciones` al volver a entrar. **Si se cambia el texto, hay que subir la versión** y todos deberán aceptar de nuevo; una prueba exige que `public/privacidad.html` mencione la misma versión.
+- **Borrar la cuenta (`eliminarCuenta`):** borra el perfil, los avisos, las verificaciones en que participó y las alertas que nacieron de ellas (mencionan nombres), las invitaciones que creó y la cuenta de acceso. Si era la última persona, desaparece la familia; si administraba y quedan otros, pasa a la más antigua. Se puede repetir si se interrumpe a medias.
+- **Retención (`limpiarAntiguos`):** una vez al día (03:30, hora de Santiago) borra verificaciones y alertas de más de `DIAS_RETENCION` (90) días. Una prueba exige que la página de privacidad diga los mismos días.
+- Las funciones nuevas hay que publicarlas: `npx firebase deploy --only functions` y `--only hosting`. Con `limpiarAntiguos` quedan 2 tareas programadas (Cloud Scheduler gratuito hasta 3 por cuenta).
 
 ## Aún no está
 

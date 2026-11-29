@@ -83,12 +83,21 @@ Prototipo de verificación de familiares y detección de estafas telefónicas. V
 - **Verificado por Axel en un iPhone real** (app agregada a la pantalla de inicio desde Safari, ingresada como Camila, avisos activados): con la app cerrada llega la notificación "Rosa está verificando una llamada", al tocarla abre la app, se elige el número y en el PC de Rosa sale "Camila confirmó". El flujo completo funciona en un teléfono real.
 - La notificación llegó **sin sonido**: en iPhone depende del interruptor de silencio, de Concentración/No molestar y de Ajustes > Notificaciones > Aló Seguro > Sonidos. Una PWA no puede saltarse el modo silencio ni hacer una alerta fuerte (eso exige app nativa con alertas críticas).
 
+## Hecho (2026-11-29, preparación del piloto)
+
+- **Rediseño completo** de la app (CSS nuevo, `public/iconos.css` generado por `firebase/scripts/generar-iconos-css.mjs`, tipografía en `public/fonts/`, `public/texto.js` para el tamaño de letra). Clases: `.logo` (marca del encabezado), `.persona`, `.panel-numero`, `.estado` (+ícono), `details.mas`, `.alertas`. La clase `.marca` es solo la casilla "Sí" de las preguntas.
+- **Consentimiento** (`VERSION_CONSENTIMIENTO` en `firebase/functions/src/textos.js`), `aceptarCondiciones`, **`eliminarCuenta`** (botón "Borrar mis datos y salir") y **`limpiarAntiguos`** (90 días). Detalle en `firebase/README.md`.
+- Páginas `public/ayuda.html` y `public/privacidad.html` (**borrador**: responsable y contacto "por definir"; no inventar ni poner el correo personal de Axel).
+- `docs/PREGUNTAS-ABOGADO.md` (preguntas con su porqué y qué cambia) y `docs/PLAN-PILOTO.md` (checklist, guion, métricas, criterios de parada, borrador de consentimiento).
+- Pruebas: raíz 33, `firebase/` 54 (`npm test`), más `npm run e2e`, `e2e:push`, `e2e:avisos` y `e2e:texto` (esta última encontró y arregló un desborde de la cuadrícula de números en pantallas de 320 px).
+- **Falta publicar** funciones (`aceptarCondiciones`, `eliminarCuenta`, `limpiarAntiguos` son nuevas) y hosting. Hasta publicar las funciones, quien ingrese en el sitio publicado con la versión nueva verá errores al crear familia, porque la versión vieja de las funciones no pide ni guarda el consentimiento (publicar funciones ANTES que el hosting).
+
 ## Pendientes
 
 - **Etapa 1**: probar con celulares reales en la casa (`npm run red`), idealmente con una persona mayor de verdad, y anotar qué le cuesta.
 - **Etapa 2**: seguir `docs/PLAN-FIREBASE.md`. Proyecto, reglas y funciones ya publicados (2026-11-25). Pasos 2 a 5 listos y probados en emulador; falta probar el ingreso contra la nube (ver abajo) y publicar el sitio.
 - **Probar en celulares** el sitio `https://alo-seguro.web.app` con dos dispositivos (uno por persona), instalarlo con "Agregar a la pantalla de inicio" y anotar qué cuesta. En iPhone solo funciona instalada desde Safari.
-- Antes de usar con familia real: borrar los números de prueba, restringir la clave por dominio, activar App Check (ver sección Firebase).
+- Antes de usar con familia real (ver `docs/PLAN-PILOTO.md`, sección 3): borrar los números de prueba, restringir la clave por dominio, activar App Check, respuestas del bloque A del abogado, completar responsable y contacto en la página de privacidad.
 - **Probar los avisos push en celulares reales** (en Chrome de escritorio ya funcionan). Android: Chrome, instalar la app. iPhone: solo con la app agregada a la pantalla de inicio (iOS 16.4+). Si no llegan: ver Windows/No molestar (escritorio), registros de `crearVerificacion` y que la API de Firebase Cloud Messaging V1 esté habilitada.
 - Escalamiento por SMS/llamada si el familiar no responde ni tiene la app (paso 7).
 - Probar el detector con más mensajes reales de estafas en Chile (WhatsApp, "su cuenta será bloqueada", encomiendas retenidas).

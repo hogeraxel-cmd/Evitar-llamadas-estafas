@@ -9,10 +9,12 @@
     "build:web": "esbuild web/backend-firebase.js --bundle --format=esm --target=es2020 --minify --legal-comments=none --outfile=../public/backend-firebase.js && esbuild web/messaging-sw.js --bundle --format=iife --target=es2020 --minify --legal-comments=none --outfile=../public/firebase-messaging-sw.js",
     "e2e": "firebase emulators:exec --only auth,firestore,functions --project demo-alo-seguro \"node e2e/e2e.cjs\"",
     "e2e:push": "node e2e/push-sw.cjs",
-    "e2e:avisos": "node e2e/avisos-ui.cjs"
+    "e2e:avisos": "node e2e/avisos-ui.cjs",
+    "e2e:texto": "node e2e/texto-grande.cjs"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^4.0.1",
+    "@fontsource/atkinson-hyperlegible": "^5.3.0",
     "esbuild": "^0.28.2",
     "firebase": "^11.0.0",
     "firebase-admin": "^13.0.0",

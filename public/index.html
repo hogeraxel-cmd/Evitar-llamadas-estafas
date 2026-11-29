@@ -4,19 +4,44 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Aló Seguro</title>
-<meta name="theme-color" content="#0E6E6A">
+<meta name="description" content="Compruebe que quien la llama es de verdad su familiar, y avise a su familia si es una estafa.">
+<meta name="theme-color" content="#F2F6F6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0B1418" media="(prefers-color-scheme: dark)">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Aló Seguro">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preload" href="/fonts/atkinson-hyperlegible-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/atkinson-hyperlegible-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/styles.css">
+<link rel="stylesheet" href="/iconos.css">
 </head>
 <body>
 <header class="barra">
-  <strong>Aló Seguro</strong>
+  <a class="logo" href="/" aria-label="Aló Seguro, inicio">
+    <svg viewBox="0 0 96 96" aria-hidden="true"><rect width="96" height="96" rx="22" fill="currentColor"/><g fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M48 18l26 10v20c0 16-11 26-26 30-15-4-26-14-26-30V28z"/><path d="M36 48l9 9 16-18"/></g></svg>
+    <span>Aló Seguro</span>
+  </a>
   <span id="quien" class="quien" hidden></span>
-  <button id="salir" class="enlace" hidden type="button">Cambiar persona</button>
+  <div class="acciones">
+    <button id="texto" class="icono-btn" type="button" aria-label="Cambiar el tamaño de la letra">Aa</button>
+    <button id="salir" class="enlace" hidden type="button">Salir</button>
+  </div>
 </header>
-<main id="app" aria-live="polite"><p>Cargando…</p></main>
-<footer class="pie">Prototipo de pruebas. Sin datos reales.</footer>
+<main id="app">
+  <div class="cargando" role="status" aria-label="Cargando">
+    <svg viewBox="0 0 96 96" aria-hidden="true"><rect width="96" height="96" rx="22" fill="currentColor"/><g fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><path d="M48 18l26 10v20c0 16-11 26-26 30-15-4-26-14-26-30V28z"/><path d="M36 48l9 9 16-18"/></g></svg>
+    <div class="giro" aria-hidden="true"></div>
+  </div>
+</main>
+<footer class="pie">
+  <span>Aló Seguro · piloto familiar</span>
+  <a href="/ayuda.html">Cómo usarla</a>
+  <a href="/privacidad.html">Privacidad</a>
+</footer>
 <script src="/app.js" type="module"></script>
 </body>
 </html>
