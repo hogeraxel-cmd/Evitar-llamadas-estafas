@@ -78,6 +78,11 @@ Prototipo de verificación de familiares y detección de estafas telefónicas. V
 - Lo que bloqueaba la prueba era Windows: las notificaciones de Chrome estaban desactivadas en Configuración > Sistema > Notificaciones. Si alguien no recibe avisos, revisar eso primero, y que no esté el modo No molestar / Concentración.
 - Todavía sin probar: tocar la notificación y que abra la app; el aviso de "alerta de estafa" a la familia; celulares reales (Android, iPhone instalada en pantalla de inicio).
 
+## Hecho (2026-11-29, iPhone)
+
+- **Verificado por Axel en un iPhone real** (app agregada a la pantalla de inicio desde Safari, ingresada como Camila, avisos activados): con la app cerrada llega la notificación "Rosa está verificando una llamada", al tocarla abre la app, se elige el número y en el PC de Rosa sale "Camila confirmó". El flujo completo funciona en un teléfono real.
+- La notificación llegó **sin sonido**: en iPhone depende del interruptor de silencio, de Concentración/No molestar y de Ajustes > Notificaciones > Aló Seguro > Sonidos. Una PWA no puede saltarse el modo silencio ni hacer una alerta fuerte (eso exige app nativa con alertas críticas).
+
 ## Pendientes
 
 - **Etapa 1**: probar con celulares reales en la casa (`npm run red`), idealmente con una persona mayor de verdad, y anotar qué le cuesta.
