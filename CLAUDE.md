@@ -72,13 +72,19 @@ Prototipo de verificación de familiares y detección de estafas telefónicas. V
 - Botón nuevo "Probar un aviso ahora" en la tarjeta de avisos: muestra una notificación local (no pasa por Google) para separar "el navegador/Windows no la muestra" de "no llega".
 - Sin probar con un navegador real: que el aviso se vea tras estos cambios, y la ruta de "app abierta sin foco" (el mensaje reenviado por el SDK).
 
+## Hecho (2026-11-29, avisos push funcionando)
+
+- **Verificado por Axel con el sitio publicado y la nube real (Chrome en Windows)**: (1) "Probar un aviso ahora" muestra la notificación, (2) con la pestaña de Camila abierta pero sin foco llega "Rosa está verificando una llamada", (3) con la pestaña cerrada también llega.
+- Lo que bloqueaba la prueba era Windows: las notificaciones de Chrome estaban desactivadas en Configuración > Sistema > Notificaciones. Si alguien no recibe avisos, revisar eso primero, y que no esté el modo No molestar / Concentración.
+- Todavía sin probar: tocar la notificación y que abra la app; el aviso de "alerta de estafa" a la familia; celulares reales (Android, iPhone instalada en pantalla de inicio).
+
 ## Pendientes
 
 - **Etapa 1**: probar con celulares reales en la casa (`npm run red`), idealmente con una persona mayor de verdad, y anotar qué le cuesta.
 - **Etapa 2**: seguir `docs/PLAN-FIREBASE.md`. Proyecto, reglas y funciones ya publicados (2026-11-25). Pasos 2 a 5 listos y probados en emulador; falta probar el ingreso contra la nube (ver abajo) y publicar el sitio.
 - **Probar en celulares** el sitio `https://alo-seguro.web.app` con dos dispositivos (uno por persona), instalarlo con "Agregar a la pantalla de inicio" y anotar qué cuesta. En iPhone solo funciona instalada desde Safari.
 - Antes de usar con familia real: borrar los números de prueba, restringir la clave por dominio, activar App Check (ver sección Firebase).
-- **Probar los avisos push de verdad** (publicar funciones y hosting; activar avisos en un navegador o celular; que otra persona pida una verificación). Si no llegan: registros de `crearVerificacion` en la consola y que la API de Firebase Cloud Messaging V1 esté habilitada.
+- **Probar los avisos push en celulares reales** (en Chrome de escritorio ya funcionan). Android: Chrome, instalar la app. iPhone: solo con la app agregada a la pantalla de inicio (iOS 16.4+). Si no llegan: ver Windows/No molestar (escritorio), registros de `crearVerificacion` y que la API de Firebase Cloud Messaging V1 esté habilitada.
 - Escalamiento por SMS/llamada si el familiar no responde ni tiene la app (paso 7).
 - Probar el detector con más mensajes reales de estafas en Chile (WhatsApp, "su cuenta será bloqueada", encomiendas retenidas).
 - Huella/rostro en vez del PIN y telefonía (revisión legal).
