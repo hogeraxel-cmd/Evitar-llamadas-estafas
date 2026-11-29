@@ -7,7 +7,8 @@ import { initializeApp } from 'firebase/app';
 import { getAuth, RecaptchaVerifier, signInWithPhoneNumber, signOut, connectAuthEmulator } from 'firebase/auth';
 import { getFirestore, doc, getDoc, getDocs, collection, query, where, orderBy, onSnapshot, updateDoc, serverTimestamp, connectFirestoreEmulator } from 'firebase/firestore';
 import { getFunctions, httpsCallable, connectFunctionsEmulator } from 'firebase/functions';
-import { getMessaging, getToken, deleteToken, isSupported } from 'firebase/messaging';
+import { getMessaging, getToken, deleteToken, isSupported, onMessage } from 'firebase/messaging';
+import { tituloAviso, opcionesAviso } from './aviso.js';
 import { analizar, PREGUNTAS } from '../../src/riesgo.js';
 import { vistaSolicitante, vistaObjetivo, estadoEfectivo } from '../functions/src/textos.js';
 
@@ -85,6 +86,23 @@ export function crear(config, { emulador = false, vapidKey } = {}) {
   const leerLocal = k => { try { return localStorage.getItem(k); } catch { return null; } };
   const guardarLocal = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { /* sin almacenamiento */ } };
   const obtenerToken = () => getToken(getMessaging(app), { vapidKey });
+  // El navegador avisa al proceso de segundo plano solo si NINGUNA pestaña de la app esta visible. Si hay una visible
+  // (por ejemplo en otra ventana) el mensaje llega a la pagina, que lo muestra si la persona no la esta mirando.
+  async function mostrarAviso(d) {
+    const registros = await navigator.serviceWorker.getRegistrations();
+    const reg = registros.find(r => r.scope.includes('firebase-cloud-messaging-push-scope'));
+    if (!reg) throw new Error('Los avisos no están activos en este teléfono.');
+    await reg.showNotification(tituloAviso(d), opcionesAviso(d));
+  }
+  let escuchando = false;
+  async function escucharConLaAppAbierta() {
+    if (escuchando || !(await isSupported().catch(() => false))) return;
+    escuchando = true;
+    onMessage(getMessaging(app), payload => {
+      if (document.hasFocus()) return;           // si la esta mirando, ya ve el pedido en pantalla
+      mostrarAviso(payload.data ?? {}).catch(() => {});
+    });
+  }
   const notificaciones = emulador || !vapidKey ? undefined : {
     // 'activas' | 'inactivas' | 'bloqueadas' | 'no-soportado'
     async estado() {
@@ -102,6 +120,10 @@ export function crear(config, { emulador = false, vapidKey } = {}) {
       if (!token) throw new Error('No se pudieron activar los avisos en este teléfono. Intente de nuevo.');
       await llamar('registrarPush', { token });
       guardarLocal(clave(), token);
+    },
+    // Muestra un aviso local para comprobar que el navegador y el sistema los dejan pasar (no pasa por Google).
+    async probar() {
+      await mostrarAviso({ titulo: 'Prueba de avisos', cuerpo: 'Si ve este aviso, su teléfono está listo para recibir los de verdad.', tag: 'prueba' });
     },
     async desactivar() {
       const t = leerLocal(clave());
@@ -145,6 +167,7 @@ export function crear(config, { emulador = false, vapidKey } = {}) {
       // Si los avisos ya estaban activados en este telefono, se renueva el token (cambia de vez en cuando)
       // y se restaura despues de volver a ingresar.
       if (notificaciones && typeof Notification !== 'undefined' && Notification.permission === 'granted' && leerLocal(clave())) {
+        escucharConLaAppAbierta();
         obtenerToken().then(t => { if (t) { guardarLocal(clave(), t); return llamar('registrarPush', { token: t }); } }).catch(() => {});
       }
     },

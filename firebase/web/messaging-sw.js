@@ -4,21 +4,13 @@
 import { initializeApp } from 'firebase/app';
 import { getMessaging, onBackgroundMessage } from 'firebase/messaging/sw';
 import { firebaseConfig } from '../../public/config.js';
+import { tituloAviso, opcionesAviso } from './aviso.js';
 
 const messaging = getMessaging(initializeApp(firebaseConfig));
 
 onBackgroundMessage(messaging, payload => {
   const d = payload.data ?? {};
-  return self.registration.showNotification(d.titulo || 'Aló Seguro', {
-    body: d.cuerpo || '',
-    ...(d.tag ? { tag: d.tag } : {}),            // el mismo pedido no suena dos veces
-    icon: '/icon-192.png',
-    badge: '/icon-192.png',
-    lang: 'es',
-    vibrate: [200, 100, 200, 100, 200],
-    requireInteraction: true,                     // se queda hasta que la persona lo toque
-    data: { url: d.url || '/' },
-  });
+  return self.registration.showNotification(tituloAviso(d), opcionesAviso(d));
 });
 
 // Tocar el aviso abre la app (o trae al frente la que ya estaba abierta).

@@ -27,6 +27,7 @@ const PUERTO = 3961;
       globalThis.__avisos = {
         estado: async () => actual,
         activar: async () => { __llamadas.push('activar'); if (niega) throw new Error('No se activaron los avisos: el navegador no dio permiso.'); actual = 'activas'; },
+        probar: async () => { __llamadas.push('probar'); },
         desactivar: async () => { __llamadas.push('desactivar'); actual = 'inactivas'; },
       };
     }, estadoInicial);
@@ -41,9 +42,12 @@ const PUERTO = 3961;
   await rosa.getByRole('button', { name: 'Activar avisos' }).click();
   await rosa.getByRole('heading', { name: 'Avisos activos en este teléfono' }).waitFor();
   ok(true, 'tras activar pasa a "Avisos activos"');
+  await rosa.getByRole('button', { name: 'Probar un aviso ahora' }).click();
+  await rosa.getByText(/Le enviamos un aviso de prueba/).waitFor();
+  ok(await rosa.getByRole('heading', { name: 'Avisos activos en este teléfono' }).isVisible(), 'la prueba muestra su explicacion y la tarjeta sigue activa');
   await rosa.getByRole('button', { name: 'Desactivar avisos' }).click();
   await rosa.getByRole('heading', { name: 'Reciba los avisos en este teléfono' }).waitFor();
-  ok((await rosa.evaluate(() => __llamadas)).join() === 'activar,desactivar', 'llamo a activar y desactivar una vez cada uno');
+  ok((await rosa.evaluate(() => __llamadas)).join() === 'activar,probar,desactivar', 'llamo a activar, probar y desactivar una vez cada uno');
   const nico = await abrir('inactivas', 'Nico');
   await nico.getByRole('heading', { name: 'Reciba los avisos en este teléfono' }).waitFor();
   ok(true, 'el familiar tambien la ve');

@@ -64,6 +64,14 @@ Prototipo de verificación de familiares y detección de estafas telefónicas. V
 - Pruebas nuevas: `firebase/` 44 (`npm test`), `npm run e2e:push` (proceso de avisos) y `npm run e2e:avisos` (tarjeta en 4 estados). La entrega real NO está probada: falta publicar funciones y hosting y probar con un teléfono o navegador real.
 - Para publicar: `cd firebase && npx firebase deploy --only functions` y luego `npx firebase deploy --only hosting`.
 
+## Hecho (2026-11-29, diagnóstico de avisos push)
+
+- **Probado por Axel contra la nube**: activar avisos funciona (queda el token en `usuarios/{uid}.tokensPush`) y la función envía: el registro de `crearVerificacion` muestra `{"evento":"push","aceptados":1,"rechazados":0}`. La notificación NO apareció en Windows en esa prueba.
+- Causa probable: Google NO muestra la notificación si hay una pestaña de la app visible en ese navegador (se la pasa a la página con `onMessage`) y antes la página no hacía nada. Ahora la página la muestra si no tiene el foco (`escucharConLaAppAbierta` en `firebase/web/backend-firebase.js`). El formato del aviso está compartido en `firebase/web/aviso.js`.
+- Chrome **no permite notificaciones en incógnito**: Camila (quien recibe) va en ventana normal y Rosa en incógnito.
+- Botón nuevo "Probar un aviso ahora" en la tarjeta de avisos: muestra una notificación local (no pasa por Google) para separar "el navegador/Windows no la muestra" de "no llega".
+- Sin probar con un navegador real: que el aviso se vea tras estos cambios, y la ruta de "app abierta sin foco" (el mensaje reenviado por el SDK).
+
 ## Pendientes
 
 - **Etapa 1**: probar con celulares reales en la casa (`npm run red`), idealmente con una persona mayor de verdad, y anotar qué le cuesta.

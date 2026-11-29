@@ -432,12 +432,14 @@ function tarjetaAvisos() {
   const cont = el('div', { class: 'card', 'aria-live': 'polite' });
   const pintar = async () => {
     const estado = await n.estado();
-    const boton = (texto, accion, clase = 'btn primario') => el('button', { class: clase, type: 'button', onclick: e => ocupado(e.currentTarget, async () => {
+    const boton = (texto, accion, clase = 'btn primario', repintar = true) => el('button', { class: clase, type: 'button', onclick: e => ocupado(e.currentTarget, async () => {
       try { await accion(); } catch (err) { cont.append(mensajeError(err)); return; }
-      pintar();
+      if (repintar) pintar();
     }) }, texto);
     const contenido = {
-      activas: [el('h2', {}, 'Avisos activos en este teléfono'), el('p', { class: 'muted' }, 'Le sonará aunque la app esté cerrada.'), boton('Desactivar avisos', n.desactivar, 'btn')],
+      activas: [el('h2', {}, 'Avisos activos en este teléfono'), el('p', { class: 'muted' }, 'Le sonará aunque la app esté cerrada.'),
+        boton('Probar un aviso ahora', async () => { await n.probar(); cont.append(el('p', { class: 'muted', role: 'status' }, 'Le enviamos un aviso de prueba. Si no lo ve, revise que el navegador y el sistema permitan las notificaciones.')); }, 'btn', false),
+        boton('Desactivar avisos', n.desactivar, 'btn')],
       inactivas: [el('h2', {}, 'Reciba los avisos en este teléfono'),
         el('p', {}, 'Para que le suene cuando alguien le pida confirmar una llamada, aunque la app esté cerrada.'), boton('Activar avisos', n.activar)],
       bloqueadas: [el('h2', {}, 'Los avisos están bloqueados'),
