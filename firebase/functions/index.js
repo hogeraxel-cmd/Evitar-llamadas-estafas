@@ -26,6 +26,11 @@ async function notificar(tokens, aviso) {
   });
   const invalidos = [];
   r.responses.forEach((x, i) => { if (!x.success && TOKEN_MUERTO.includes(x.error?.code)) invalidos.push(tokens[i]); });
+  // Resultado del envio (sin tokens ni datos personales): permite saber si Google lo acepto o por que lo rechazo.
+  console.log(JSON.stringify({
+    evento: 'push', tag: aviso.tag, aceptados: r.successCount, rechazados: r.failureCount,
+    errores: r.responses.filter(x => !x.success).map(x => ({ codigo: x.error?.code, mensaje: x.error?.message })),
+  }));
   return { invalidos };
 }
 

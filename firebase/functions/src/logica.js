@@ -146,7 +146,7 @@ async function avisar(db, notificar, uids, aviso) {
     const snaps = await db.getAll(...uids.map(u => refUsuario(db, u)));
     const dueno = new Map();                                  // token -> documento del usuario
     for (const s of snaps) for (const t of (s.data()?.tokensPush ?? [])) dueno.set(t, s.ref);
-    if (!dueno.size) return;
+    if (!dueno.size) { console.log(JSON.stringify({ evento: 'push-omitido', motivo: 'ninguna persona tiene avisos activados', tag: aviso.tag })); return; }
     const { invalidos = [] } = (await notificar([...dueno.keys()], aviso)) ?? {};
     await Promise.all(invalidos.map(t => dueno.get(t)?.update({ tokensPush: FieldValue.arrayRemove(t) })));
   } catch (e) {
